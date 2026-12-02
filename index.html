@@ -73,6 +73,10 @@ nav#tabs .bub { position:absolute; transform:translate(14px,-12px); background:v
 
 /* ── 관리자 대화·메모 (v3.8) ── */
 #chatList { display:flex; flex-direction:column; gap:8px; padding-bottom:110px; }
+#chatDown { position:fixed; right:14px; bottom:calc(125px + var(--safe)); z-index:30; display:none; min-width:44px; height:44px; border-radius:22px;
+  padding:0 14px; font-size:14px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+#chatDown .dot { display:none; margin-left:6px; color:var(--brass); }
+#chatMore { align-self:center; font-size:13px; min-height:34px; }
 .msg { max-width:86%; padding:9px 12px; border-radius:14px; white-space:pre-wrap; word-break:break-word; font-size:14px; line-height:1.45;
   background:var(--panel); border:1px solid var(--line); }
 .msg.me { align-self:flex-end; background:var(--panel2); border-color:var(--brass); border-bottom-right-radius:4px; }
@@ -200,6 +204,7 @@ h2 { font-size:12px; color:var(--mute); font-weight:600; margin:0 0 8px; }
     <section id="view-chat">
       <p class="muted" style="margin:2px 0 10px">지금 관리자(<b id="mgrName">-</b>)와 1:1 대화입니다. 다른 에이전트는 이 대화를 읽을 수 없습니다. 여기서 정한 것만 관리자가 게시판에 지시로 남깁니다.</p>
       <div id="chatList"></div>
+      <button id="chatDown" class="primary" onclick="chatToBottom(true)" title="최신 대화로">↓<span class="dot" id="chatDownDot">새 글</span></button>
     </section>
 
     <!-- 메모 (v3.8) -->
@@ -417,7 +422,8 @@ function go(v) {
   $('fab').classList.toggle('hidden', v !== 'talk');
   $('chatBar').classList.toggle('hidden', v !== 'chat');
   if (v === 'talk') window.scrollTo(0, 0);
-  if (v === 'chat') loadChat(true);
+  if (v === 'chat') { chatToBottom(false); loadChat(true); }
+  if (v !== 'chat') $('chatDown').style.display = 'none';
   if (v === 'memo') loadMemo();
   if (v === 'docs') loadDocs();
   if (v === 'state') loadRisky();
@@ -985,14 +991,32 @@ function loadChat(scroll) {
     (d.rows || []).forEach(function (r) { if (r.id > chatMax) { chatRows.push(r); chatMax = r.id; grew = true; } });
     if (grew || !$('chatList').childNodes.length) renderChat();
     if (curView === 'chat') { setTalkSeen(chatMax); updateChatBub(d.info); }
-    if ((scroll || (grew && nearBottom)) && curView === 'chat') window.scrollTo(0, document.body.scrollHeight);
+    if ((scroll || (grew && nearBottom)) && curView === 'chat') chatToBottom(false);
+    else if (grew && curView === 'chat') $('chatDownDot').style.display = 'inline';  // 위를 보고 있는데 새 글 → 버튼에 표시
   }).withFailureHandler(function (e) { chatBusy = false; fail(e); }).dashTalk(key(), chatMax);
 }
+// v4.4 대화: 열면 맨 아래, 화면에는 최근 CHAT_SHOW 개만(무리 안 가게), 위로 올리면 '↓' 버튼
+var CHAT_SHOW = 100;
+function chatToBottom(smooth) {
+  var go2 = function () { window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); };
+  go2(); requestAnimationFrame(go2); setTimeout(go2, 120);  // 렌더·이미지 높이 반영 뒤 한 번 더
+  $('chatDownDot').style.display = 'none';
+}
+function chatMore() { CHAT_SHOW += 100; var h = document.body.scrollHeight; renderChat(); window.scrollTo(0, window.scrollY + (document.body.scrollHeight - h)); }
+window.addEventListener('scroll', function () {
+  if (curView !== 'chat') { $('chatDown').style.display = 'none'; return; }
+  var far = (window.innerHeight + window.scrollY) < (document.body.scrollHeight - 300);
+  $('chatDown').style.display = far ? 'block' : 'none';
+  if (!far) $('chatDownDot').style.display = 'none';
+}, { passive: true });
 function renderChat() {
   var box = $('chatList'); box.innerHTML = '';
   if (!chatRows.length) { box.appendChild(el('div', 'muted', '아직 대화가 없습니다. 아래에 쓰면 관리자에게 바로 갑니다.')); return; }
+  if (chatRows.length > CHAT_SHOW) {
+    var mb = el('button', 'ghost', '이전 대화 더 보기 (' + (chatRows.length - CHAT_SHOW) + '개)'); mb.id = 'chatMore'; mb.onclick = chatMore; box.appendChild(mb);
+  }
   var lastDay = '';
-  chatRows.forEach(function (r) {
+  chatRows.slice(-CHAT_SHOW).forEach(function (r) {
     var day = r.time.slice(0, 10);
     if (day !== lastDay) { box.appendChild(el('div', 'daysep', day)); lastDay = day; }
     var me = r.from === 'user';
