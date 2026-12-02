@@ -453,16 +453,42 @@ function start() {
   $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
   load(); loadKeys(); go('chat');
   if (chatTimer) clearInterval(chatTimer);
-  chatTimer = setInterval(function () { if (curView === 'chat' && !document.hidden) loadChat(false); }, 10000);
+  // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
+  chatTimer = setInterval(function () { if (!liveOk && curView === 'chat' && !document.hidden) loadChat(false); }, 10000);
   $('chatIn').addEventListener('input', chatAutoGrow);
   if (timer) clearInterval(timer);
-  timer = setInterval(function () { if ($('auto').checked && !document.hidden) load(); }, 30000);
+  timer = setInterval(function () { if (!liveOk && $('auto').checked && !document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && $('auto').checked) load(); });
+  liveLoop();
+}
+
+/* ── v4.2 롱 폴링: 서버가 새 글·대화·상태 변화가 생기면 바로, 없으면 최대 2분 뒤 답한다.
+   화면이 숨겨져 있으면 요청하지 않는다. 3번 연속 실패하면 옛 방식(30초·10초 타이머)으로 돌아간다. ── */
+var liveOk = false, liveBusy = false, liveFails = 0, lastLoadAt = 0, liveRow = null, liveTalk = null, liveVer = null;
+function liveLoop() {
+  if (liveBusy) return;
+  if (document.hidden || !$('auto').checked) { setTimeout(liveLoop, 5000); return; }
+  liveBusy = true;
+  google.script.run.withSuccessHandler(function (r) {
+    liveBusy = false; liveOk = true; liveFails = 0;
+    var first = liveRow === null;
+    liveRow = r.row; liveTalk = r.talk; liveVer = r.ver;
+    // 첫 응답은 기준만 잡는다(시작할 때 이미 읽었음). 그 뒤엔 변화가 있을 때, 또는 3분마다 한 번(신호 시각 갱신용) 다시 읽는다.
+    if (!first && (r.changed || Date.now() - lastLoadAt > 180000)) { load(); if (curView === 'chat') loadChat(false); }
+    setTimeout(liveLoop, 300);
+  }).withFailureHandler(function (e) {
+    liveBusy = false; liveFails++;
+    var m = (e && e.message) || String(e);
+    if (/키가 맞지 않음|인증 실패|user 키만|사용자 키로만/.test(m)) return fail(e);
+    if (liveFails >= 3) liveOk = false;
+    setTimeout(liveLoop, liveFails >= 3 ? 60000 : 5000);
+  }).dashWait(key(), { after: liveRow || 0, talkAfter: liveTalk, ver: liveVer, maxSec: 120 });
 }
 
 /* ── 데이터 ── */
 function load() {
   if (document.hidden && data) return;
+  lastLoadAt = Date.now();
   var tab = $('tab').value;
   google.script.run.withSuccessHandler(function (d) {
     try { data = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return alert('대시보드 데이터 해석 실패: ' + String(d).slice(0, 200)); }
