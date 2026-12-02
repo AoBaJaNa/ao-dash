@@ -422,11 +422,21 @@ function go(v) {
   $('fab').classList.toggle('hidden', v !== 'talk');
   $('chatBar').classList.toggle('hidden', v !== 'chat');
   if (v === 'talk') window.scrollTo(0, 0);
-  if (v === 'chat') { chatToBottom(false); loadChat(true); }
+  if (v === 'chat') { chatToBottom(false); if (stale('chat')) loadChat(true); }
   if (v !== 'chat') $('chatDown').style.display = 'none';
-  if (v === 'memo') loadMemo();
-  if (v === 'docs') loadDocs();
-  if (v === 'state') loadRisky();
+  if (v === 'memo' && stale('memo')) loadMemo();
+  if (v === 'docs' && stale('docs')) loadDocs();
+  if (v === 'state' && stale('state')) loadRisky();
+  if (v === 'keys' && stale('keys')) loadKeys();
+}
+// v4.5 탭 캐시: 받아 둔 내용은 바로 보여 주고(화면 요소가 그대로 남아 있음), 새로 받는 건
+// 처음 들어갈 때 · 1분 넘었을 때 · 대화는 롱 폴링이 '새 대화'를 알렸을 때만. 롱 폴링이 안 되면 매번.
+var fetchedAt = {}, chatTalkMark = null, TAB_TTL = 60000;
+function mark(t) { fetchedAt[t] = Date.now(); }
+function stale(t) {
+  if (!fetchedAt[t] || !liveOk) return true;
+  if (t === 'chat') return liveTalk !== chatTalkMark;
+  return Date.now() - fetchedAt[t] > TAB_TTL;
 }
 function toggleFilters() { $('filters').classList.toggle('show'); }
 function toggleAll() {
@@ -464,7 +474,7 @@ function start() {
   if (REMOTE) $('urlIn').style.display = apiUrl() ? 'none' : 'block';
   if (!key() || (REMOTE && !apiUrl())) { $('gate').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-  load(); loadKeys(); go('chat');
+  loading(true); load(); go('chat');
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
   chatTimer = setInterval(function () { if (!liveOk && curView === 'chat' && !document.hidden) loadChat(false); }, 10000);
@@ -486,8 +496,15 @@ function liveLoop() {
     liveBusy = false; liveOk = true; liveFails = 0;
     var first = liveRow === null;
     liveRow = r.row; liveTalk = r.talk; liveVer = r.ver;
+    if (first && fetchedAt.chat && chatTalkMark === null) chatTalkMark = r.talk;  // 시작할 때 받은 대화를 기준으로
     // 첫 응답은 기준만 잡는다(시작할 때 이미 읽었음). 그 뒤엔 변화가 있을 때, 또는 3분마다 한 번(신호 시각 갱신용) 다시 읽는다.
-    if (!first && (r.changed || Date.now() - lastLoadAt > 180000)) { load(); if (curView === 'chat') loadChat(false); }
+    if (!first && (r.changed || Date.now() - lastLoadAt > 180000)) {
+      load(); if (curView === 'chat') loadChat(false);
+      // 지금 보고 있는 다른 탭도 1분 넘었으면 같이 새로(메모·문서·기록은 서버 신호가 없어서)
+      if (curView === 'memo' && stale('memo')) loadMemo();
+      if (curView === 'docs' && stale('docs')) loadDocs();
+      if (curView === 'state' && stale('state')) loadRisky();
+    }
     setTimeout(liveLoop, 300);
   }).withFailureHandler(function (e) {
     liveBusy = false; liveFails++;
@@ -499,6 +516,14 @@ function liveLoop() {
 }
 
 /* ── 데이터 ── */
+function loading(on) {
+  var t = '불러오는 중…';
+  if (on) {
+    $('stampBox').textContent = t;
+    ['memoList', 'docList', 'riskyList', 'rows'].forEach(function (id) { var b = $(id); if (b && !b.dataset.loaded) { b.innerHTML = ''; b.appendChild(el('p', 'muted loading', t)); } });
+    if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
+  }
+}
 function load() {
   if (document.hidden && data) return;
   lastLoadAt = Date.now();
@@ -511,6 +536,7 @@ function load() {
     .withFailureHandler(fail).dashData(key(), { tab: tab, limit: 120 });
 }
 function draw() {
+  $('rows').dataset.loaded = '1';
   $('stampBox').textContent = '갱신 ' + data.now + ' · 마지막 번호 ' + data.lastId;
   // 시트 선택
   var tabSel = $('tab'), cur = tabSel.value;
@@ -589,7 +615,8 @@ function mgrCancel() {
 }
 function loadRisky() {
   google.script.run.withSuccessHandler(function (rows) {
-    var box = $('riskyList'); box.innerHTML = '';
+    mark('state');
+    var box = $('riskyList'); box.innerHTML = ''; box.dataset.loaded = '1';
     if (!rows.length) { box.appendChild(el('p', 'muted', '기록 없음')); return; }
     rows.slice(0, 20).forEach(function (r) {
       var c = el('div', 'row'), hit = el('div', 'hit'); hit.style.cursor = 'default';
@@ -613,7 +640,8 @@ function loadRisky() {
 var curDoc = null;
 function loadDocs() {
   google.script.run.withSuccessHandler(function (docs) {
-    var box = $('docList'); box.innerHTML = '';
+    mark('docs');
+    var box = $('docList'); box.innerHTML = ''; box.dataset.loaded = '1';
     if (!docs.length) { box.appendChild(el('p', 'muted', '문서 없음')); return; }
     docs.forEach(function (d) {
       var c = el('div', 'row'), hit = el('button', 'hit');
@@ -861,7 +889,7 @@ function loadKeys() {
   google.script.run.withSuccessHandler(function (w) {
     $('whoami').textContent = w.legacy ? '(옛 공용 키 — 먼저 사용자 키를 만드세요)' : '(사용자 키)';
   }).withFailureHandler(fail).dashWhoAmI(key());
-  google.script.run.withSuccessHandler(function (d) { keysData = d; drawKeys(d); })
+  google.script.run.withSuccessHandler(function (d) { mark('keys'); keysData = d; drawKeys(d); })
     .withFailureHandler(fail).dashKeyList(key());
 }
 function drawKeys(d) {
@@ -985,11 +1013,11 @@ function updateChatBub(info) {
 function loadChat(scroll) {
   if (chatBusy) return; chatBusy = true;
   google.script.run.withSuccessHandler(function (d) {
-    chatBusy = false;
+    chatBusy = false; mark('chat'); chatTalkMark = liveTalk;
     var nearBottom = (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 160);
     var grew = false;
     (d.rows || []).forEach(function (r) { if (r.id > chatMax) { chatRows.push(r); chatMax = r.id; grew = true; } });
-    if (grew || !$('chatList').childNodes.length) renderChat();
+    if (grew || !$('chatList').childNodes.length || $('chatList').querySelector('.loading')) renderChat();
     if (curView === 'chat') { setTalkSeen(chatMax); updateChatBub(d.info); }
     if ((scroll || (grew && nearBottom)) && curView === 'chat') chatToBottom(false);
     else if (grew && curView === 'chat') $('chatDownDot').style.display = 'inline';  // 위를 보고 있는데 새 글 → 버튼에 표시
@@ -1039,7 +1067,7 @@ function chatAutoGrow() { var t = $('chatIn'); t.style.height = 'auto'; t.style.
 /* ── 메모 (v3.8) ── */
 var memos = [];
 function loadMemo() {
-  google.script.run.withSuccessHandler(function (d) { memos = d || []; renderMemo(); }).withFailureHandler(fail).dashMemo(key());
+  google.script.run.withSuccessHandler(function (d) { mark('memo'); $('memoList').dataset.loaded = '1'; memos = d || []; renderMemo(); }).withFailureHandler(fail).dashMemo(key());
 }
 function memoEditor(m, box) {
   box.innerHTML = '';
