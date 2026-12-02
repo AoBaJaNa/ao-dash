@@ -242,6 +242,13 @@ h2 { font-size:12px; color:var(--mute); font-weight:600; margin:0 0 8px; }
           <button class="danger" onclick="mgrSwitch(true)">강제 전환</button>
           <button class="ghost" id="mgrCancelBtn" onclick="mgrCancel()" style="display:none">교체 취소</button>
         </div>
+        <div class="kv" style="margin-top:10px" id="bkState">예비 관리자: -</div>
+        <div class="filters show" style="margin-top:6px">
+          <select id="bkName" onchange="bkTouched=true"></select>
+          <input id="bkMin" type="number" oninput="bkTouched=true" min="10" max="240" step="5" style="max-width:90px" title="관리자 앞 글이 이 분 넘게 안 읽히면 예비 관리자가 대행">
+          <button onclick="bkSave()">예비 관리자 저장</button>
+        </div>
+        <p class="muted" style="margin:6px 0 0">예비 관리자: 관리자 앞 글·대화가 정한 분 넘게 안 읽히면 서버가 자동으로 넘기고(대행 중 [승인] 금지), 원래 관리자가 돌아오면 교대 절차로 되찾습니다.</p>
         <p class="muted" style="margin:6px 0 0">후보 = manager 역할 키가 있는 이름(키 탭에서 발급). 교체 요청: 지금 관리자가 STATE.md 를 정리해 [인계 완료] → 새 관리자가 [인수 확인] 하면 넘어갑니다. 강제 전환은 지금 관리자가 응답하지 못할 때만.</p>
       </div>
       <h2>최근 위험 행동</h2>
@@ -545,6 +552,20 @@ function drawManager() {
   });
   if (!sel.options.length) { var o0 = el('option', null, '(다른 후보 없음 — 키 탭에서 manager 키 발급)'); o0.value = ''; sel.appendChild(o0); }
   if (cur) sel.value = cur;
+  // v4.3 예비 관리자
+  var b = m.backup || {}, bs = $('bkName'), bcur = bs.value;
+  bs.innerHTML = '';
+  var o0 = el('option', null, '(예비 관리자 없음)'); o0.value = ''; bs.appendChild(o0);
+  (m.candidates || []).forEach(function (n) { var o = el('option', null, n); o.value = n; bs.appendChild(o); });
+  if (!bkTouched) { bs.value = b.name || ''; $('bkMin').value = b.minutes || 20; } else if (bcur) bs.value = bcur;
+  $('bkState').textContent = '예비 관리자: ' + (b.name || '없음') + (b.name ? ' · ' + (b.minutes || 20) + '분' : '') +
+    (b.auto ? ' · 지금 자동 대행 중(' + (b.auto.from || '-') + ' → ' + b.auto.to + ', ' + b.auto.at + ', ' + (b.auto.reason || '') + ')' : '');
+}
+var bkTouched = false;
+function bkSave() {
+  var n = $('bkName').value, mins = Number($('bkMin').value || 20);
+  if (!confirm((n ? '예비 관리자를 ' + n + ', ' + mins + '분으로' : '예비 관리자를 없음으로') + ' 저장할까요?')) return;
+  google.script.run.withSuccessHandler(function () { bkTouched = false; toast('저장했습니다'); load(); }).withFailureHandler(fail).dashBackupSet(key(), n, mins);
 }
 function mgrSwitch(force) {
   var to = $('mgrTo').value;
