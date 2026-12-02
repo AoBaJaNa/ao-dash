@@ -478,7 +478,7 @@ function start() {
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
   chatTimer = setInterval(function () { if (!liveOk && curView === 'chat' && !document.hidden) loadChat(false); }, 10000);
-  $('chatIn').addEventListener('input', chatAutoGrow);
+  $('chatIn').addEventListener('input', chatAutoGrow); bindChatKey();
   if (timer) clearInterval(timer);
   timer = setInterval(function () { if (!liveOk && $('auto').checked && !document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && $('auto').checked) load(); });
@@ -1061,6 +1061,18 @@ function chatSend() {
   google.script.run.withSuccessHandler(function () {
     $('chatSend').disabled = false; t.value = ''; t.style.height = ''; loadChat(true);
   }).withFailureHandler(function (e) { $('chatSend').disabled = false; fail(e); }).dashTalkPost(key(), body);
+}
+// v4.5.1 엔터로 보내기(사용자 12-02 #t36): Enter = 보내기, Shift+Enter = 줄 바꿈.
+// 한글 조합 중(isComposing / keyCode 229)의 Enter 는 글자 확정이라 보내지 않는다. 폰(터치 화면)은 Enter = 줄 바꿈 그대로(보내기 버튼).
+var chatKeyBound = false;
+function bindChatKey() {
+  if (chatKeyBound) return; chatKeyBound = true;
+  $('chatIn').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) return;
+    e.preventDefault();
+    if (!$('chatSend').disabled) chatSend();
+  });
 }
 function chatAutoGrow() { var t = $('chatIn'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + 'px'; }
 
