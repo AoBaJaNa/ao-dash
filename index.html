@@ -135,6 +135,34 @@ html.light .att { background:rgba(0,0,0,.04); }
 #lightbox img { max-width:96vw; max-height:82vh; object-fit:contain; }
 #lightbox .lbn { color:#ddd; font-size:12px; max-width:90vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html.light .memo { background:#faf6ee; }
+/* v4.13 넓은 화면 옆 대화(사용자 12-03 "PC에서는 게시판 보면서 사이드에서 관리자 채팅"):
+   폭 1100px 이상(모바일 앱 제외)이면 body.side — 오른쪽 고정 패널에 같은 대화 요소(#view-chat·#chatDown·#chatBar)를 옮겨 쓴다. */
+:root { --sideW:400px; }
+#side { display:none; }
+#sideBtn { font-size:15px; }
+body.side #side { display:flex; flex-direction:column; position:fixed; top:0; right:0; bottom:0; width:var(--sideW); z-index:35;
+  background:var(--bg); border-left:1px solid var(--line); }
+body.side #app { padding-right:var(--sideW); }
+body.side nav#tabs { right:var(--sideW); }
+body.side nav#tabs button[data-view="chat"] { display:none; }
+body.side #fab { right:calc(var(--sideW) + 14px); }
+body.side #toast { left:calc((100% - var(--sideW)) / 2); }
+body.side #sheet { right:var(--sideW); }
+#side .sideHead { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:rgba(21,19,17,.96); }
+#side .sideHead b { color:var(--brass); font-size:15px; }
+#side .sideHead .sp { flex:1; }
+#side .sideHead button { min-height:34px; padding:4px 10px; font-size:13px; }
+html.light #side .sideHead { background:rgba(240,235,224,.97); }
+#sideBody { position:relative; flex:1; min-height:0; }
+#sideScroll { position:absolute; inset:0; overflow-y:auto; padding:10px 12px; overscroll-behavior:contain; }
+#sideGrip { position:absolute; left:-4px; top:0; bottom:0; width:8px; cursor:col-resize; z-index:2; }
+#sideGrip:hover, #sideGrip.drag { background:linear-gradient(90deg, transparent 3px, var(--brass) 3px, var(--brass) 5px, transparent 5px); }
+body.side #view-chat { margin:0; }
+body.side #chatList { padding-bottom:10px; }
+body.side .msg { max-width:92%; }
+body.side #chatDown { position:absolute; right:14px; bottom:12px; }
+body.side #chatBar { position:static; max-width:none; margin:0; padding-bottom:calc(8px + var(--safe)); }
+body.sidedrag, body.sidedrag * { cursor:col-resize !important; user-select:none !important; }
 
 /* ── FAB ── */
 #fab { position:fixed; right:14px; bottom:calc(70px + var(--safe)); z-index:31;
@@ -236,6 +264,7 @@ h2 { font-size:12px; color:var(--mute); font-weight:600; margin:0 0 8px; }
     <div id="live"><span class="dot" id="liveDot"></span><span class="txt" id="liveTxt">-</span></div>
     <div id="agBadges"></div>
     <span class="sp"></span>
+    <button class="icon ghost hidden" title="옆에 관리자 대화 펴기" id="sideBtn" onclick="toggleSide(true)">🗨⇤</button>
     <button class="icon ghost" title="테마 바꾸기 (라이트/다크)" id="themeBtn" onclick="toggleTheme()">🌙</button>
     <button class="icon ghost" title="새로고침" onclick="load()">⟳</button>
   </header>
@@ -374,6 +403,13 @@ h2 { font-size:12px; color:var(--mute); font-weight:600; margin:0 0 8px; }
     <textarea id="chatIn" rows="1" placeholder="관리자에게 (키·비밀번호는 쓰지 마세요)"></textarea>
     <button class="primary" id="chatSend" onclick="chatSend()">보내기</button>
   </div>
+  <!-- v4.13 넓은 화면 옆 대화 패널: 켜지면 #view-chat·#chatDown·#chatBar 를 이 안으로 옮긴다(같은 요소·같은 함수) -->
+  <aside id="side">
+    <div id="sideGrip" title="끌어서 너비 조절 (두 번 누르면 기본 너비)"></div>
+    <div class="sideHead"><b>🗨 관리자</b><span class="muted" id="sideMgr">-</span><span class="sp"></span>
+      <button class="ghost" title="옆 대화 접기 (아래 🗨관리자 탭으로)" onclick="toggleSide(false)">접기 ⇥</button></div>
+    <div id="sideBody"><div id="sideScroll"></div></div>
+  </aside>
   <div id="lightbox" onclick="closeLightbox()">
     <img id="lbImg" alt="">
     <div class="lbn" id="lbName"></div>
@@ -468,15 +504,16 @@ function esc(s) { return (s || '').replace(/[&<>"]/g, function (c) { return ({'&
 /* ── 탭 ── */
 var curView = 'chat';
 function go(v) {
+  if (v === 'chat' && sideOn) { v = curView === 'chat' ? 'talk' : curView; setTimeout(function () { $('chatIn').focus(); }, 0); }  // 옆 대화가 켜져 있으면 탭 대신 입력칸으로
   curView = v;
-  ['chat', 'talk', 'memo', 'docs', 'state', 'keys'].forEach(function (x) { $('view-' + x).classList.toggle('hidden', x !== v); });
+  ['chat', 'talk', 'memo', 'docs', 'state', 'keys'].forEach(function (x) { $('view-' + x).classList.toggle('hidden', x !== v && !(x === 'chat' && sideOn)); });
   var bs = document.querySelectorAll('#tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-view') === v);
   $('fab').classList.toggle('hidden', v !== 'talk');
-  $('chatBar').classList.toggle('hidden', v !== 'chat');
+  $('chatBar').classList.toggle('hidden', !chatVisible());
   if (v === 'talk') window.scrollTo(0, 0);
   if (v === 'chat') { chatToBottom(false); if (stale('chat')) loadChat(true); }
-  if (v !== 'chat') $('chatDown').style.display = 'none';
+  if (!chatVisible()) $('chatDown').style.display = 'none';
   if (v === 'memo' && stale('memo')) loadMemo();
   if (v === 'docs' && stale('docs')) loadDocs();
   if (v === 'state' && stale('state')) loadRisky();
@@ -527,10 +564,10 @@ function start() {
   if (REMOTE) $('urlIn').style.display = apiUrl() ? 'none' : 'block';
   if (!key() || (REMOTE && !apiUrl())) { $('gate').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-  loading(true); load(); go('chat');
+  loading(true); load(); initSide(); go('chat');
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
-  chatTimer = setInterval(function () { if (!liveOk && curView === 'chat' && !document.hidden) loadChat(false); }, 10000);
+  chatTimer = setInterval(function () { if (!liveOk && chatVisible() && !document.hidden) loadChat(false); }, 10000);
   $('chatIn').addEventListener('input', chatAutoGrow); bindChatKey();
   if (timer) clearInterval(timer);
   timer = setInterval(function () { if (!liveOk && $('auto').checked && !document.hidden) load(); }, 30000);
@@ -552,7 +589,7 @@ function liveLoop() {
     if (first && fetchedAt.chat && chatTalkMark === null) chatTalkMark = r.talk;  // 시작할 때 받은 대화를 기준으로
     // 첫 응답은 기준만 잡는다(시작할 때 이미 읽었음). 그 뒤엔 변화가 있을 때, 또는 3분마다 한 번(신호 시각 갱신용) 다시 읽는다.
     if (!first && (r.changed || Date.now() - lastLoadAt > 180000)) {
-      load(); if (curView === 'chat') loadChat(false);
+      load(); if (chatVisible()) loadChat(false);
       // 지금 보고 있는 다른 탭도 1분 넘었으면 같이 새로(메모·문서·기록은 서버 신호가 없어서)
       if (curView === 'memo' && stale('memo')) loadMemo();
       if (curView === 'docs' && stale('docs')) loadDocs();
@@ -623,7 +660,7 @@ function draw() {
 /* ── 관리자 자리·교대 (v4.0) ── */
 function drawManager() {
   var m = data.manager || {}, act = m.active || '';
-  $('mgrName').textContent = act || '없음';
+  $('mgrName').textContent = act || '없음'; $('sideMgr').textContent = act || '없음';
   $('mgrActive').textContent = act ? act + ' (지금 관리자)' : '관리자 없음 — 아래에서 임명하세요';
   var h = m.handover;
   $('mgrHand').textContent = !h ? '교체 진행 없음' :
@@ -1127,36 +1164,121 @@ function talkSeen() { return Number(localStorage.getItem('orchTalkSeen') || 0); 
 function setTalkSeen(id) { if (id > talkSeen()) localStorage.setItem('orchTalkSeen', String(id)); }
 function updateChatBub(info) {
   var b = $('chatBub'); if (!b || !info) return;
-  var unread = info.lastFrom && info.lastFrom !== 'user' && info.lastId > talkSeen() && curView !== 'chat';
+  var unread = info.lastFrom && info.lastFrom !== 'user' && info.lastId > talkSeen() && !chatVisible();
   b.style.display = unread ? '' : 'none';
 }
 function loadChat(scroll) {
   if (chatBusy) return; chatBusy = true;
   google.script.run.withSuccessHandler(function (d) {
     chatBusy = false; mark('chat'); chatTalkMark = liveTalk;
-    var nearBottom = (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 160);
+    var nearBottom = chatGap() <= 160;
     var grew = false;
     (d.rows || []).forEach(function (r) { if (r.id > chatMax) { chatRows.push(r); chatMax = r.id; grew = true; } });
     if (grew || !$('chatList').childNodes.length || $('chatList').querySelector('.loading')) renderChat();
-    if (curView === 'chat') { setTalkSeen(chatMax); updateChatBub(d.info); }
-    if ((scroll || (grew && nearBottom)) && curView === 'chat') chatToBottom(false);
-    else if (grew && curView === 'chat') $('chatDownDot').style.display = 'inline';  // 위를 보고 있는데 새 글 → 버튼에 표시
+    if (chatVisible()) { setTalkSeen(chatMax); updateChatBub(d.info); }
+    if ((scroll || (grew && nearBottom)) && chatVisible()) chatToBottom(false);
+    else if (grew && chatVisible()) $('chatDownDot').style.display = 'inline';  // 위를 보고 있는데 새 글 → 버튼에 표시
   }).withFailureHandler(function (e) { chatBusy = false; fail(e); }).dashTalk(key(), chatMax);
 }
 // v4.4 대화: 열면 맨 아래, 화면에는 최근 CHAT_SHOW 개만(무리 안 가게), 위로 올리면 '↓' 버튼
 var CHAT_SHOW = 100;
+// v4.13 대화가 보이는 곳: 옆 패널이 켜져 있으면 패널 안 스크롤(#sideScroll), 아니면 창 전체(예전 그대로)
+function chatSc() { return sideOn ? $('sideScroll') : null; }
+function chatVisible() { return sideOn || curView === 'chat'; }
+function chatGap() {  // 맨 아래까지 남은 거리(px)
+  var s = chatSc();
+  return s ? s.scrollHeight - s.scrollTop - s.clientHeight : document.body.scrollHeight - (window.innerHeight + window.scrollY);
+}
 function chatToBottom(smooth) {
-  var go2 = function () { window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); };
+  var go2 = function () {
+    var s = chatSc();
+    if (s) s.scrollTo({ top: s.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    else window.scrollTo({ top: document.body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  };
   go2(); requestAnimationFrame(go2); setTimeout(go2, 120);  // 렌더·이미지 높이 반영 뒤 한 번 더
   $('chatDownDot').style.display = 'none';
 }
-function chatMore() { CHAT_SHOW += 100; var h = document.body.scrollHeight; renderChat(); window.scrollTo(0, window.scrollY + (document.body.scrollHeight - h)); }
-window.addEventListener('scroll', function () {
-  if (curView !== 'chat') { $('chatDown').style.display = 'none'; return; }
-  var far = (window.innerHeight + window.scrollY) < (document.body.scrollHeight - 300);
+function chatMore() {
+  CHAT_SHOW += 100;
+  var s = chatSc(), h = s ? s.scrollHeight : document.body.scrollHeight;
+  renderChat();
+  if (s) s.scrollTop += s.scrollHeight - h;
+  else window.scrollTo(0, window.scrollY + (document.body.scrollHeight - h));
+}
+function chatScrolled() {
+  if (!chatVisible()) { $('chatDown').style.display = 'none'; return; }
+  var far = chatGap() > 300;
   $('chatDown').style.display = far ? 'block' : 'none';
   if (!far) $('chatDownDot').style.display = 'none';
-}, { passive: true });
+}
+window.addEventListener('scroll', function () { if (!sideOn) chatScrolled(); }, { passive: true });  // 옆 패널일 때 창 스크롤은 게시판 몫
+
+/* ── v4.13 넓은 화면 옆 대화 패널 ──
+   켜는 조건: 창 폭 1100px 이상 · 모바일 앱(OrchApp) 아님 · 사용자가 접지 않음(localStorage orchSide≠off).
+   켜지면 대화 요소를 패널로 옮기고(복제 없음 — 읽기·보내기·첨부·갱신·읽음 처리 모두 같은 함수), 꺼지면 원래 자리로 되돌린다.
+   대화는 언제나 한 벌이라 폴링·읽음 처리도 한 번(chatBusy·setTalkSeen 그대로). */
+var sideOn = false, SIDE_W = 400, SIDE_MIN = 320;
+var sideMQ = window.matchMedia ? matchMedia('(min-width: 1100px)') : null;
+function sideWide() { return !!(sideMQ && sideMQ.matches) && !window.OrchApp; }
+function sideWanted() { var p = ''; try { p = localStorage.getItem('orchSide') || ''; } catch (e) {} return sideWide() && p !== 'off'; }
+function sideMaxW() { return Math.max(SIDE_MIN, Math.min(720, window.innerWidth - 600)); }  // 게시판 쪽에 600px 는 남긴다
+function setSideW(w, save) {
+  w = Math.round(Math.max(SIDE_MIN, Math.min(sideMaxW(), Number(w) || SIDE_W)));
+  document.documentElement.style.setProperty('--sideW', w + 'px');
+  if (save) try { localStorage.setItem('orchSideW', String(w)); } catch (e) {}
+}
+function savedSideW() { try { return Number(localStorage.getItem('orchSideW')) || SIDE_W; } catch (e) { return SIDE_W; } }
+function applySide() {
+  var want = sideWanted();
+  $('sideBtn').classList.toggle('hidden', !(sideWide() && !want));
+  if (want) setSideW(savedSideW(), false);
+  if (want === sideOn) return;
+  var gap = chatGap(), wasChat = curView === 'chat';
+  sideOn = want;
+  document.body.classList.toggle('side', sideOn);
+  if (sideOn) {
+    $('sideScroll').appendChild($('view-chat'));
+    $('sideBody').appendChild($('chatDown'));
+    $('side').appendChild($('chatBar'));
+  } else {
+    document.querySelector('main').insertBefore($('view-chat'), $('view-memo'));
+    $('view-chat').appendChild($('chatDown'));
+    $('app').insertBefore($('chatBar'), $('side'));
+  }
+  go(sideOn ? (wasChat ? 'talk' : curView) : curView);
+  if (chatVisible()) {
+    if (gap <= 160 || sideOn) chatToBottom(false);
+    if (stale('chat')) loadChat(true); else { setTalkSeen(chatMax); if (data) updateChatBub(data.talk); }
+  } else if (data) updateChatBub(data.talk);
+  chatScrolled();
+}
+function toggleSide(on) {
+  try { localStorage.setItem('orchSide', on ? 'on' : 'off'); } catch (e) {}
+  applySide();
+  if (on && sideOn) setTimeout(function () { $('chatIn').focus(); }, 0);
+}
+var sideInited = false;
+function initSide() {
+  applySide();
+  if (sideInited) return; sideInited = true;
+  if (sideMQ) { if (sideMQ.addEventListener) sideMQ.addEventListener('change', applySide); else if (sideMQ.addListener) sideMQ.addListener(applySide); }
+  window.addEventListener('resize', function () { if (sideOn) setSideW(savedSideW(), false); });
+  $('sideScroll').addEventListener('scroll', function () { if (sideOn) chatScrolled(); }, { passive: true });
+  // 너비 조절: 왼쪽 가장자리를 끈다(놓으면 저장), 두 번 누르면 기본 너비
+  var g = $('sideGrip'), dragging = false;
+  g.addEventListener('pointerdown', function (e) {
+    dragging = true; g.classList.add('drag'); document.body.classList.add('sidedrag');
+    try { g.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault();
+  });
+  g.addEventListener('pointermove', function (e) { if (dragging) setSideW(window.innerWidth - e.clientX, false); });
+  var end = function () {
+    if (!dragging) return; dragging = false; g.classList.remove('drag'); document.body.classList.remove('sidedrag');
+    setSideW(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sideW'), 10), true);
+  };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('dblclick', function () { setSideW(SIDE_W, true); });
+}
 function renderChat() {
   var box = $('chatList'); box.innerHTML = '';
   if (!chatRows.length) { box.appendChild(el('div', 'muted', '아직 대화가 없습니다. 아래에 쓰면 관리자에게 바로 갑니다.')); return; }
@@ -1350,9 +1472,9 @@ function attEl(f) {
   return box;
 }
 function refreshAtt(id) {
-  var nb = curView === 'chat' && (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 160);
+  var nb = chatVisible() && chatGap() <= 160;
   Array.prototype.forEach.call(document.querySelectorAll('.att[data-fid="' + id + '"]'), fillAtt);
-  if (nb) window.scrollTo(0, document.body.scrollHeight);
+  if (nb) { var s = chatSc(); if (s) s.scrollTop = s.scrollHeight; else window.scrollTo(0, document.body.scrollHeight); }
 }
 function fillAtt(box) {
   var f = box._f, id = f.id, info = fileInfo[id];
