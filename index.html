@@ -53,6 +53,11 @@ button.danger { background:#4a2826; border-color:#7a3b37; }
 header { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:8px;
   padding:10px 12px; background:rgba(21,19,17,.96); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
 header h1 { font-size:16px; margin:0; color:var(--brass); letter-spacing:.3px; flex:none; }
+/* v4.15 버전 표시·⟳ 돌기(사용자 12-03 #t202 "버전 확인이 안 되네", "새로고침은 작동도 안 하는 것 같은데") */
+header h1 small { font-size:10px; font-weight:400; color:var(--mute); letter-spacing:0; }
+@keyframes spin360 { to { transform:rotate(360deg); } }
+#refreshBtn.spin { animation:spin360 .8s linear infinite; }
+@media (max-width:420px) { header h1 small { display:none; } }
 #live { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--mute); min-width:0; }
 #live .txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* v4.7 에이전트 배지: 켜져 있으면 제 색, 늦으면 흐리게, 끊기면 회색 + 빨간 점 */
@@ -298,13 +303,13 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
 
 <div id="app" class="hidden">
   <header>
-    <h1>AI Orchestra</h1>
+    <h1>AI Orchestra <small id="verTxt"></small></h1>
     <div id="live"><span class="dot" id="liveDot"></span><span class="txt" id="liveTxt">-</span></div>
     <div id="agBadges"></div>
     <span class="sp"></span>
     <button class="icon ghost hidden" title="옆에 관리자 대화 펴기" id="sideBtn" onclick="toggleSide(true)">🗨⇤</button>
     <button class="icon ghost" title="테마 바꾸기 (라이트/다크)" id="themeBtn" onclick="toggleTheme()">🌙</button>
-    <button class="icon ghost" title="새로고침" onclick="load()">⟳</button>
+    <button class="icon ghost" title="새로고침 (게시판·관리자 대화 다시 불러오기)" id="refreshBtn" onclick="refreshAll()">⟳</button>
   </header>
 
   <main>
@@ -768,7 +773,7 @@ function start() {
   if (REMOTE) $('urlIn').style.display = apiUrl() ? 'none' : 'block';
   if (!key() || (REMOTE && !apiUrl())) { $('gate').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-  loading(true); load(); initSide(); go('chat');
+  loading(true); load(); initSide(); go('chat'); showVer();
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
   chatTimer = setInterval(function () { if (!liveOk && chatVisible() && !document.hidden) loadChat(false); }, 10000);
@@ -818,14 +823,26 @@ function loading(on) {
     if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
   }
 }
-function load() {
-  if (document.hidden && data) return;
+var UI_VER = 'v4.15', refreshAsk = false;
+function showVer() {   // v4.15: 화면 버전 + 앱 버전(앱 2.1 부터 OrchApp.version, 2.0 은 version 없음)
+  var a = window.OrchApp ? (appVer() ? ' · 앱 ' + appVer() : ' · 앱 2.0') : '';
+  $('verTxt').textContent = UI_VER + a; $('verTxt').title = '화면 ' + UI_VER + (a ? ' / 안드로이드' + a.replace(' · ', ' ') : ' / 브라우저');
+}
+function refreshAll() {   // v4.15: ⟳ = 게시판 + 관리자 대화 둘 다, 끝나면 시각 표시(전엔 게시판만·표시 없음이라 안 되는 것처럼 보였음)
+  refreshAsk = true; $('refreshBtn').classList.add('spin');
+  setTimeout(function () { $('refreshBtn').classList.remove('spin'); }, 8000);
+  load(true); loadChat(false);
+  if (typeof loadMemo === 'function' && $('view-memo') && !$('view-memo').classList.contains('hidden')) loadMemo();
+}
+function load(force) {
+  if (document.hidden && data && !force) return;
   lastLoadAt = Date.now();
   var tab = $('tab').value;
   google.script.run.withSuccessHandler(function (d) {
     try { data = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return alert('대시보드 데이터 해석 실패: ' + String(d).slice(0, 200)); }
     if (!data || !data.agents) return alert('대시보드 데이터 형식이 이상함: ' + String(d).slice(0, 200));
     draw();
+    if (refreshAsk) { refreshAsk = false; $('refreshBtn').classList.remove('spin'); var n = new Date(); toast('새로 불러옴 ' + [n.getHours(), n.getMinutes(), n.getSeconds()].map(function (x) { return (x < 10 ? '0' : '') + x; }).join(':')); }
   })
     .withFailureHandler(fail).dashData(key(), { tab: tab, limit: 120 });
 }
