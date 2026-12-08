@@ -126,6 +126,28 @@ html.light #chatBar { background:#e7e2d7; } html.light .msg { background:#faf6ee
 #chatPend .pf .pn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #chatBar #chatPend .pf button { min-width:28px; min-height:28px; padding:0 6px; font-size:13px; }
 #chatProg { flex-basis:100%; display:none; font-size:12px; color:var(--mute); }
+/* v4.18 개인 채팅(💬, 사용자 12-08 #t634): 이 Mac 의 개인 Claude 세션과 대화. 관리자 대화와 요소·저장소 모두 따로 */
+#pcHead { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+#pcHead select { flex:1 1 200px; min-width:0; max-width:100%; }
+#pcHead button { min-height:38px; padding:4px 12px; font-size:13px; }
+.pcbot { font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--line); color:var(--mute); white-space:nowrap; }
+.pcbot.idle { color:var(--ok); border-color:var(--ok); }
+.pcbot.busy { color:var(--warn); border-color:var(--warn); }
+.pcbot.off { color:var(--bad); border-color:var(--bad); }
+#pcList { display:flex; flex-direction:column; gap:8px; padding-bottom:110px; }
+.pcthink { align-self:flex-start; font-size:13px; color:var(--warn); padding:4px 2px; }
+#pcBar { position:fixed; left:0; right:0; bottom:calc(55px + var(--safe)); z-index:29; display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px;
+  background:var(--bg); border-top:1px solid var(--line); max-width:820px; margin:0 auto; }
+#pcBar textarea { flex:1; min-height:44px; max-height:40vh; resize:none; font-size:15px; }
+#pcBar button { min-width:64px; }
+#pcBar #pcAttach { min-width:44px; padding:0 8px; font-size:18px; }
+#pcPend { flex-basis:100%; display:none; flex-wrap:wrap; gap:6px; font-size:12px; }
+#pcPend .pf { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:2px 4px 2px 10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+#pcPend .pf.err { border-color:var(--bad); }
+#pcPend .pf .pn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#pcBar #pcPend .pf button { min-width:28px; min-height:28px; padding:0 6px; font-size:13px; }
+#pcProg { flex-basis:100%; display:none; font-size:12px; color:var(--mute); }
+html.light #pcBar { background:#e7e2d7; }
 .att { margin-top:6px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:rgba(0,0,0,.12); white-space:normal; font-size:13px; }
 .att.gone { opacity:.6; }
 .att .arow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
@@ -168,6 +190,7 @@ body.side nav#tabs button[data-view="chat"] { display:none; }
 body.side #fab { right:calc(var(--sideW) + 14px); }
 body.side #toast { left:calc((100% - var(--sideW)) / 2); }
 body.side #sheet { right:var(--sideW); }
+body.side #pcBar { right:var(--sideW); }
 #side .sideHead { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:rgba(21,19,17,.96); }
 #side .sideHead b { color:var(--brass); font-size:15px; }
 #side .sideHead .sp { flex:1; }
@@ -335,6 +358,17 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
       <button id="chatDown" class="primary" onclick="chatToBottom(true)" title="최신 대화로">↓<span class="dot" id="chatDownDot">새 글</span></button>
     </section>
 
+    <!-- v4.18 개인 채팅: 이 Mac 의 개인 Claude(Opus) 세션. 관리자·게시판과 무관 -->
+    <section id="view-pchat" class="hidden">
+      <div id="pcHead">
+        <select id="pcSess" onchange="pcPick(this.value)" title="대화 고르기"></select>
+        <button class="ghost" onclick="pcNew()" title="새 대화 (Claude 가 앞 대화를 모르는 새 세션)">＋ 새 대화</button>
+        <span id="pcBot" class="pcbot off" title="이 Mac 개인 응답기 상태">응답기 -</span>
+      </div>
+      <p class="muted" style="margin:2px 0 10px">이 Mac 의 개인 Claude(Opus)와 대화합니다. 관리자·게시판과 무관하고 관리자 대화와 섞이지 않습니다. 대화마다 따로 기억합니다.</p>
+      <div id="pcList"></div>
+    </section>
+
     <!-- 메모 (v3.8) -->
     <section id="view-memo" class="hidden">
       <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px">
@@ -448,6 +482,7 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
 
   <nav id="tabs">
     <button class="on" data-view="chat" onclick="go('chat')"><span class="ico">🗨</span>관리자<span id="chatBub" class="bub" style="display:none">●</span></button>
+    <button data-view="pchat" onclick="go('pchat')"><span class="ico">💬</span>개인<span id="pcBub" class="bub" style="display:none">●</span></button>
     <button data-view="talk" onclick="go('talk')"><span class="ico">📋</span>게시판<span id="bub"></span></button>
     <button data-view="memo" onclick="go('memo')"><span class="ico">📝</span>메모</button>
     <button data-view="docs" onclick="go('docs')"><span class="ico">📄</span>문서</button>
@@ -463,6 +498,15 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
     <button class="ghost" id="chatAttach" title="파일 첨부 (사진·캡처·음성·영상 등, 한 개 25MB·한 번에 10개까지, 24시간 뒤 지워짐)" onclick="chatAttachClick()">📎</button>
     <textarea id="chatIn" rows="1" placeholder="관리자에게 (키·비밀번호는 쓰지 마세요)"></textarea>
     <button class="primary" id="chatSend" onclick="chatSend()">보내기</button>
+  </div>
+  <!-- v4.18 개인 채팅 입력줄(💬 탭에서만 보임) -->
+  <div id="pcBar" class="hidden">
+    <div id="pcPend"></div>
+    <div id="pcProg"></div>
+    <input type="file" id="pcFile" multiple style="display:none" onchange="pcFilePick(this)">
+    <button class="ghost" id="pcAttach" title="파일 첨부 (사진·캡처 등, 한 개 25MB·한 번에 10개까지, 24시간 뒤 지워짐)" onclick="pcAttachClick()">📎</button>
+    <textarea id="pcIn" rows="1" placeholder="개인 Claude 에게 (키·비밀번호는 쓰지 마세요)"></textarea>
+    <button class="primary" id="pcSend" onclick="pcSend()">보내기</button>
   </div>
   <!-- v4.13 넓은 화면 옆 대화 패널: 켜지면 #view-chat·#chatDown·#chatBar 를 이 안으로 옮긴다(같은 요소·같은 함수) -->
   <aside id="side">
@@ -738,12 +782,14 @@ var curView = 'chat';
 function go(v) {
   if (v === 'chat' && sideOn) { v = curView === 'chat' ? 'talk' : curView; setTimeout(function () { $('chatIn').focus(); }, 0); }  // 옆 대화가 켜져 있으면 탭 대신 입력칸으로
   curView = v;
-  ['chat', 'talk', 'memo', 'docs', 'state', 'keys'].forEach(function (x) { $('view-' + x).classList.toggle('hidden', x !== v && !(x === 'chat' && sideOn)); });
+  ['chat', 'pchat', 'talk', 'memo', 'docs', 'state', 'keys'].forEach(function (x) { $('view-' + x).classList.toggle('hidden', x !== v && !(x === 'chat' && sideOn)); });
   var bs = document.querySelectorAll('#tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-view') === v);
   $('fab').classList.toggle('hidden', v !== 'talk');
   $('chatBar').classList.toggle('hidden', !chatVisible());
+  $('pcBar').classList.toggle('hidden', v !== 'pchat');  // v4.18 개인 채팅 입력줄은 💬 탭에서만
   if (v === 'talk') window.scrollTo(0, 0);
+  if (v === 'pchat') pcEnter();
   if (v === 'chat') { chatToBottom(false); if (stale('chat')) loadChat(true); }
   if (!chatVisible()) $('chatDown').style.display = 'none';
   if (v === 'memo' && stale('memo')) loadMemo();
@@ -800,7 +846,13 @@ function start() {
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
   chatTimer = setInterval(function () { if (!liveOk && chatVisible() && !document.hidden) loadChat(false); }, 10000);
-  $('chatIn').addEventListener('input', chatAutoGrow); bindChatKey();
+  $('chatIn').addEventListener('input', chatAutoGrow); bindChatKey(); bindPcKey();
+  // v4.18 개인 채팅: 롱 폴링이 안 될 때만 15초마다(보고 있을 때), 보고 있으면 30초마다 응답기 상태 표시만 다시 계산(요청 없음)
+  if (pcTimer) clearInterval(pcTimer);
+  pcTimer = setInterval(function () {
+    if (document.hidden || !pcVisible()) return;
+    if (!liveOk) loadPchat(false); else drawPcBot();
+  }, 15000);
   if (timer) clearInterval(timer);
   timer = setInterval(function () { if (!liveOk && $('auto').checked && !document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && $('auto').checked) load(); });
@@ -809,7 +861,7 @@ function start() {
 
 /* ── v4.2 롱 폴링: 서버가 새 글·대화·상태 변화가 생기면 바로, 없으면 최대 2분 뒤 답한다.
    화면이 숨겨져 있으면 요청하지 않는다. 3번 연속 실패하면 옛 방식(30초·10초 타이머)으로 돌아간다. ── */
-var liveOk = false, liveBusy = false, liveFails = 0, lastLoadAt = 0, liveRow = null, liveTalk = null, liveVer = null;
+var liveOk = false, liveBusy = false, liveFails = 0, lastLoadAt = 0, liveRow = null, liveTalk = null, liveVer = null, livePchat = null, livePchatV = null;
 function liveLoop() {
   if (liveBusy) return;
   if (document.hidden || !$('auto').checked) { setTimeout(liveLoop, 5000); return; }
@@ -818,6 +870,11 @@ function liveLoop() {
     liveBusy = false; liveOk = true; liveFails = 0;
     var first = liveRow === null;
     liveRow = r.row; liveTalk = r.talk; liveVer = r.ver;
+    // v4.18 개인 채팅: 같은 롱 폴링이 개인 채팅 변화(pchanged)를 따로 알린다 — 게시판은 다시 읽지 않고 개인 채팅만
+    var pFirst = livePchat === null;
+    if (r.pchat != null) { livePchat = r.pchat; livePchatV = r.pchatv; }
+    if (!pFirst && r.pchanged) loadPchat(false);
+    else if (pcVisible() && Date.now() - pcLoadedAt > 150000) loadPchat(false);  // 보고 있으면 2분 반마다 응답기 상태 새로
     if (first && fetchedAt.chat && chatTalkMark === null) chatTalkMark = r.talk;  // 시작할 때 받은 대화를 기준으로
     // 첫 응답은 기준만 잡는다(시작할 때 이미 읽었음). 그 뒤엔 변화가 있을 때, 또는 3분마다 한 번(신호 시각 갱신용) 다시 읽는다.
     if (!first && (r.changed || Date.now() - lastLoadAt > 180000)) {
@@ -834,7 +891,8 @@ function liveLoop() {
     if (/키가 맞지 않음|인증 실패|user 키만|사용자 키로만/.test(m)) return fail(e);
     if (liveFails >= 3) liveOk = false;
     setTimeout(liveLoop, liveFails >= 3 ? 60000 : 5000);
-  }).dashWait(key(), { after: liveRow || 0, talkAfter: liveTalk, ver: liveVer, maxSec: 120 });
+  }).dashWait(key(), { after: liveRow || 0, talkAfter: liveTalk, ver: liveVer, maxSec: 120,
+    pchatAfter: livePchat === null ? -1 : livePchat, pchatVer: livePchatV === null ? -1 : livePchatV });
 }
 
 /* ── 데이터 ── */
@@ -846,7 +904,7 @@ function loading(on) {
     if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
   }
 }
-var UI_VER = 'v4.17', refreshAsk = false;   // v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
+var UI_VER = 'v4.18', refreshAsk = false;   // v4.18 💬개인 채팅(12-08 #t634), v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
 function showVer() {   // v4.15: 화면 버전 + 앱 버전(앱 2.1 부터 OrchApp.version, 2.0 은 version 없음)
   var a = window.OrchApp ? (appVer() ? ' · 앱 ' + appVer() : ' · 앱 2.0') : '';
   $('verTxt').textContent = UI_VER + a; $('verTxt').title = '화면 ' + UI_VER + (a ? ' / 안드로이드' + a.replace(' · ', ' ') : ' / 브라우저');
@@ -855,6 +913,7 @@ function refreshAll() {   // v4.15: ⟳ = 게시판 + 관리자 대화 둘 다, 
   refreshAsk = true; $('refreshBtn').classList.add('spin');
   setTimeout(function () { $('refreshBtn').classList.remove('spin'); }, 8000);
   load(true); loadChat(false);
+  if (pcVisible()) loadPchat(false);
   if (typeof loadMemo === 'function' && $('view-memo') && !$('view-memo').classList.contains('hidden')) loadMemo();
 }
 function load(force) {
@@ -1724,8 +1783,10 @@ function attEl(f) {
 }
 function refreshAtt(id) {
   var nb = chatVisible() && chatGap() <= 160;
+  var pnb = pcVisible() && pcGap() <= 160;  // v4.18 개인 채팅(창 스크롤)도 맨 아래였으면 그림이 커진 뒤 맨 아래로
   Array.prototype.forEach.call(document.querySelectorAll('.att[data-fid="' + id + '"]'), fillAtt);
   if (nb) { var s = chatSc(); if (s) s.scrollTop = s.scrollHeight; else window.scrollTo(0, document.body.scrollHeight); }
+  if (pnb) window.scrollTo(0, document.body.scrollHeight);
 }
 function fillAtt(box) {
   var f = box._f, id = f.id, info = fileInfo[id];
@@ -2039,6 +2100,235 @@ function renderMemo() {
     };
     acts.appendChild(e1); acts.appendChild(e2); acts.appendChild(e3); c.appendChild(acts);
     box.appendChild(c);
+  });
+}
+
+/* ── v4.18 개인 채팅(💬, 사용자 12-08 #t634) ──
+   이 Mac 의 개인 응답기(tools/personal_chat.py)가 글마다 Claude Code 세션(Opus)을 돌려 답한다. 대화(세션)마다 Claude 가 따로 기억.
+   관리자 대화와 요소·저장소·첨부 폴더가 모두 따로다(서버 dashPchat·dashPchatPost·dashPchatUpload). 새로 읽기는 롱 폴링의 pchanged 때만.
+   첨부 표시(attEl·splitFiles)·마크다운(mdEl)·크게 보기·받기는 관리자 대화와 같은 함수(서버가 폴더로 권한을 본다). */
+var pcSessions = [], pcCur = null, pcRows = {}, pcMax = {}, pcBotInfo = null, pcSkew = 0, pcBusyLoad = false, pcAgain = false, pcLoadedAt = 0, pcTimer = null, pcPicked = false;
+var pcPend = [], pcSending = null, pcKeyBound = false;
+function pcVisible() { return curView === 'pchat'; }
+function pcGap() { return document.body.scrollHeight - (window.innerHeight + window.scrollY); }
+function pcToBottom() {
+  var go2 = function () { window.scrollTo({ top: document.body.scrollHeight, behavior: 'auto' }); };
+  go2(); requestAnimationFrame(go2); setTimeout(go2, 120);
+}
+function pcSeenMap() { try { return JSON.parse(localStorage.getItem('orchPcSeen') || '{}') || {}; } catch (e) { return {}; } }
+function pcSetSeen(sid, id) { var m = pcSeenMap(); if (!(id > (m[sid] || 0))) return; m[sid] = id; try { localStorage.setItem('orchPcSeen', JSON.stringify(m)); } catch (e) {} }
+function pcUnread(s) { return s.lastFrom === 'bot' && s.lastId > (pcSeenMap()[s.sid] || 0) && !(pcVisible() && pcCur === s.sid); }
+function pcEnter() {
+  if (!pcPicked && !fetchedAt.pchat) { loadPchat(true); return; }
+  renderPchat(); pcToBottom();
+  if (stale('pchat')) loadPchat(true);
+  if (pcCur) pcSetSeen(pcCur, pcMax[pcCur] || 0);
+  updatePcBub(); drawPcSess();
+}
+function loadPchat(scroll) {
+  if (pcBusyLoad) { pcAgain = true; return; }
+  pcBusyLoad = true;
+  var sid = pcCur, after = sid ? (pcMax[sid] || 0) : 0;
+  google.script.run.withSuccessHandler(function (r) {
+    pcBusyLoad = false; pcLoadedAt = Date.now(); mark('pchat');
+    var d = parseJ(r);
+    if (d) {
+      pcSessions = d.sessions || []; pcBotInfo = d.bot || null; pcSkew = d.nowMs ? Date.now() - d.nowMs : 0;
+      var grew = false;
+      if (sid && d.rows) {
+        var arr = pcRows[sid] || (pcRows[sid] = []);
+        d.rows.forEach(function (x) { if (x.id > (pcMax[sid] || 0)) { arr.push(x); pcMax[sid] = x.id; grew = true; } });
+      }
+      if (!pcPicked && pcCur === null && pcSessions.length) {  // 처음 열 때는 가장 최근 대화
+        pcPicked = true; pcCur = pcSessions[0].sid; pcBusyLoad = false; drawPcSess(); drawPcBot(); return loadPchat(true);
+      }
+      pcPicked = true;
+      var near = pcGap() <= 160;
+      drawPcSess(); drawPcBot();
+      if (sid === pcCur && (grew || scroll || !$('pcList').childNodes.length)) renderPchat();
+      if (pcVisible() && pcCur) pcSetSeen(pcCur, pcMax[pcCur] || 0);
+      updatePcBub();
+      if (pcVisible() && sid === pcCur && (scroll || (grew && near))) pcToBottom();
+    }
+    if (pcAgain) { pcAgain = false; loadPchat(false); }
+  }).withFailureHandler(function (e) { pcBusyLoad = false; pcAgain = false; fail(e); }).dashPchat(key(), sid || '', after);
+}
+function pcSessLabel(s) {
+  return (pcUnread(s) ? '● ' : '') + '#' + s.sid + ' ' + (s.title || '(제목 없음)') + (s.lastTime ? ' · ' + String(s.lastTime).slice(5, 16) : '');
+}
+function drawPcSess() {
+  var sel = $('pcSess'); if (!sel) return;
+  sel.innerHTML = '';
+  if (pcCur === null) { var o0 = el('option', null, '＋ 새 대화 (첫 글을 보내면 시작)'); o0.value = ''; sel.appendChild(o0); }
+  pcSessions.forEach(function (s) { var o = el('option', null, pcSessLabel(s)); o.value = String(s.sid); sel.appendChild(o); });
+  if (!pcSessions.length && pcCur !== null) { var o1 = el('option', null, '#' + pcCur); o1.value = String(pcCur); sel.appendChild(o1); }
+  sel.value = pcCur === null ? '' : String(pcCur);
+}
+// 응답기 상태: 응답기가 기다리거나(seenMs) 상태를 바꿀 때(atMs) 서버 캐시에 남긴 시각으로 판단. 대기 신호 6분·생각 중 10분 넘게 소식이 없으면 꺼짐으로 본다.
+function pcBotState() {
+  var b = pcBotInfo;
+  if (!b) return { k: 'off', t: '응답기 꺼짐 (신호 없음)' };
+  var now = Date.now() - pcSkew, last = Math.max(b.seenMs || 0, b.atMs || 0);
+  var since = function (ms) { return ago(Math.max(0, Math.round((now - ms) / 1000))); };
+  if (b.state === 'off') return { k: 'off', t: '응답기 꺼짐' + (b.note ? ' · ' + b.note : '') };
+  if (b.state === 'busy') {
+    if (now - (b.atMs || 0) > 10 * 60000) return { k: 'off', t: '응답기 멈춘 듯 (마지막 신호 ' + since(b.atMs || 0) + ')' };
+    return { k: 'busy', t: '생각 중 · #' + b.sid + ' · ' + since(b.sinceMs || b.atMs).replace(' 전', '째'), sid: b.sid };
+  }
+  if (now - last > 6 * 60000) return { k: 'off', t: '응답기 꺼짐 (마지막 신호 ' + since(last) + ')' };
+  return { k: 'idle', t: '응답기 대기' };
+}
+function drawPcBot() {
+  var st = pcBotState(), b = $('pcBot'); if (!b) return;
+  b.className = 'pcbot ' + st.k; b.textContent = st.t;
+  b.title = (pcBotInfo && pcBotInfo.note) ? pcBotInfo.note : '이 Mac 개인 응답기 상태';
+  var th = $('pcThink');
+  if (th) { if (st.k === 'busy' && st.sid === pcCur) th.textContent = '💭 ' + st.t; else if (pcCur && pcLastFrom() === 'user') th.textContent = st.k === 'off' ? '⚠ 응답기가 꺼져 있어 답이 늦을 수 있습니다' : '⏳ 받음 — 곧 시작'; else th.remove(); }
+  else if (pcVisible() && pcCur && (st.k === 'busy' && st.sid === pcCur || pcLastFrom() === 'user')) renderPchat();
+}
+function pcLastFrom() { var a = pcRows[pcCur] || []; return a.length ? a[a.length - 1].from : ''; }
+function updatePcBub() {
+  var b = $('pcBub'); if (!b) return;
+  b.style.display = pcSessions.some(pcUnread) ? '' : 'none';
+}
+function renderPchat() {
+  var box = $('pcList'); if (!box) return;
+  box.innerHTML = '';
+  if (pcCur === null) {
+    box.appendChild(el('div', 'muted', pcSessions.length ? '새 대화입니다. 첫 글을 보내면 새 세션이 시작됩니다(Claude 는 앞 대화를 모릅니다). 이전 대화는 위 목록에서 고르세요.' : '아직 대화가 없습니다. 아래에 쓰면 이 Mac 의 개인 Claude 가 답합니다.'));
+    return;
+  }
+  var rows = pcRows[pcCur] || [], lastDay = '';
+  if (!rows.length) { box.appendChild(el('div', 'muted loading', fetchedAt.pchat ? '글이 없습니다.' : '불러오는 중…')); }
+  rows.slice(-200).forEach(function (r) {
+    var day = r.time.slice(0, 10);
+    if (day !== lastDay) { box.appendChild(el('div', 'daysep', day)); lastDay = day; }
+    var me = r.from === 'user';
+    var parts = splitFiles(r.body, r.files);
+    var m = el('div', 'msg ' + (me ? 'me' : 'mgr'));
+    if (parts.text.trim()) m.appendChild(mdEl('div', 'mtext', parts.text));
+    parts.files.forEach(function (f) { m.appendChild(attEl(f)); });
+    m.appendChild(el('span', 'meta', (me ? '나' : 'Claude') + ' · ' + r.time.slice(11, 16)));
+    box.appendChild(m);
+  });
+  var st = pcBotState();
+  if ((st.k === 'busy' && st.sid === pcCur) || (rows.length && rows[rows.length - 1].from === 'user')) {
+    var th = el('div', 'pcthink'); th.id = 'pcThink'; box.appendChild(th); drawPcBot();
+  }
+}
+function pcPick(v) {
+  pcCur = v ? Number(v) : null; pcPicked = true;
+  renderPchat(); drawPcSess(); pcToBottom();
+  if (pcCur) loadPchat(true);
+}
+function pcNew() {
+  pcCur = null; pcPicked = true;
+  drawPcSess(); renderPchat();
+  setTimeout(function () { $('pcIn').focus(); }, 0);
+}
+function pcProgSet(m) { var b = $('pcProg'); b.textContent = m || ''; b.style.display = m ? 'block' : 'none'; }
+function pcAttachClick() {
+  if (window.OrchApp && !appVer()) toast('이 앱(2.0)은 파일 선택 창을 못 엽니다 — 앱 2.1 로 올리거나 브라우저에서 올려 주세요');
+  $('pcFile').click();
+}
+function pcFilePick(inp) { pcAddFiles(inp.files); inp.value = ''; }
+function pcAddFiles(list, pasted) {  // 관리자 대화 chatAddFiles 와 같은 규칙(한 개 25MB·한 번에 10개)
+  var bad = [];
+  Array.prototype.forEach.call(list || [], function (f) {
+    if (pcPend.length >= CHAT_FILE_COUNT) { bad.push(f.name + ': 한 번에 ' + CHAT_FILE_COUNT + '개까지'); return; }
+    if (!f.size) { bad.push(f.name + ': 빈 파일'); return; }
+    if (f.size > CHAT_FILE_MAX) { bad.push(f.name + ' (' + humanSize(f.size) + '): 한 개 25MB 까지'); return; }
+    var name = cleanName(f.name);
+    if (pasted && /^image\.\w+$/i.test(name)) {
+      var d = new Date(), z = function (x) { return ('0' + x).slice(-2); };
+      name = '캡처-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + name.slice(name.lastIndexOf('.'));
+    }
+    pcPend.push({ file: f, name: name, up: null, err: '' });
+  });
+  pcDrawPend();
+  if (bad.length) alert('올릴 수 없는 파일:\n' + bad.join('\n'));
+}
+function pcDrawPend() {
+  var box = $('pcPend'); box.innerHTML = '';
+  box.style.display = pcPend.length ? 'flex' : 'none';
+  pcPend.forEach(function (p) {
+    var busy = !!(pcSending && pcSending.indexOf(p) >= 0);
+    var c = el('span', 'pf' + (p.err ? ' err' : ''));
+    c.title = p.name + (p.err ? ' — ' + p.err : '');
+    c.appendChild(el('span', 'pn', (p.up ? '✓ ' : busy ? '⏫ ' : '📎 ') + p.name + ' · ' + humanSize(p.file.size) + (p.err ? ' · 실패: ' + p.err : '')));
+    var x = el('button', 'ghost', '×'); x.title = '빼기'; x.disabled = busy;
+    x.onclick = function () { var i = pcPend.indexOf(p); if (i >= 0) pcPend.splice(i, 1); pcDrawPend(); };
+    c.appendChild(x); box.appendChild(c);
+  });
+}
+function pcUploadAll(items, done) {
+  var todo = items.filter(function (p) { return !p.up; }), n = todo.length, k = 0;
+  (function next() {
+    if (k >= n) { pcProgSet(''); return done(true); }
+    var p = todo[k];
+    pcProgSet('올리는 중 ' + (k + 1) + '/' + n + ' · ' + p.name + ' (' + humanSize(p.file.size) + ')… 큰 파일은 1분 넘게 걸릴 수 있습니다');
+    readB64(p.file, function (b64) {
+      google.script.run.withSuccessHandler(function (r) {
+        var f = parseJ(r);
+        if (!f || !f.id) { p.err = '응답 이상'; pcDrawPend(); return done(false); }
+        p.up = f; p.err = ''; pcDrawPend(); k++; next();
+      }).withFailureHandler(function (e) { p.err = errText(e); pcDrawPend(); done(false); })
+        .dashPchatUpload(key(), p.name, p.file.type || 'application/octet-stream', b64);
+    }, function (e) { p.err = errText(e); pcDrawPend(); done(false); });
+  })();
+}
+function pcSend() {
+  if (pcSending) return;
+  var t = $('pcIn'), raw = t.value, body = raw.trim();
+  var items = pcPend.slice();
+  if (!body && !items.length) return;
+  if (/ORCH_KEY|SECRET|k_[0-9a-f]{20,}/i.test(body) && !confirm('키처럼 보이는 글자가 있습니다. 그래도 보낼까요?')) return;
+  pcSending = items; $('pcSend').disabled = true; pcDrawPend();
+  var sid = pcCur;
+  var finish = function () { pcSending = null; $('pcSend').disabled = false; pcDrawPend(); };
+  var post = function () {
+    var ups = items.map(function (p) { return p.up; });
+    var full = body;
+    if (ups.length) {
+      full = (body ? body + '\n\n' : '') + '[첨부]\n' + ups.map(function (f) {
+        return '· ' + cleanName(f.name) + ' (' + humanSize(f.size) + ') file:' + f.id;
+      }).join('\n');
+    }
+    google.script.run.withSuccessHandler(function (r) {
+      var res = parseJ(r) || {};
+      pcPend = pcPend.filter(function (p) { return items.indexOf(p) < 0; });
+      if (t.value === raw) t.value = '';
+      else if (raw && t.value.indexOf(raw) === 0) t.value = t.value.slice(raw.length).replace(/^\s+/, '');
+      t.style.height = ''; if (t.value) pcAutoGrow();
+      pcProgSet(''); finish();
+      if (res.sid && pcCur === sid) { pcCur = res.sid; pcPicked = true; }
+      loadPchat(true);
+    }).withFailureHandler(function (e) {
+      finish();
+      if (ups.length) pcProgSet('글 보내기 실패 — 파일은 올라가 있으니 보내기를 다시 누르면 글만 다시 보냅니다');
+      fail(e);
+    }).dashPchatPost(key(), sid || '', full, ups.map(function (f) { return f.id; }));
+  };
+  if (items.every(function (p) { return p.up; })) return post();
+  pcUploadAll(items, function (ok) {
+    if (!ok) { finish(); pcProgSet('올리기 실패 — 실패한 파일을 빼거나(×) 보내기를 다시 누르세요. 이미 올린 파일은 다시 올리지 않습니다.'); return; }
+    post();
+  });
+}
+function pcAutoGrow() { var t = $('pcIn'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + 'px'; }
+function bindPcKey() {  // 관리자 대화와 같은 규칙: Enter 보내기·Shift+Enter 줄 바꿈(한글 조합 중·터치 화면 제외), 캡처 붙여넣기 = 첨부
+  if (pcKeyBound) return; pcKeyBound = true;
+  $('pcIn').addEventListener('input', pcAutoGrow);
+  $('pcIn').addEventListener('paste', function (e) {
+    var cd = e.clipboardData, fs = cd && cd.files;
+    if (!fs || !fs.length || cd.getData('text/plain')) return;
+    e.preventDefault(); pcAddFiles(fs, true);
+  });
+  $('pcIn').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+    if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) return;
+    e.preventDefault();
+    if (!$('pcSend').disabled) pcSend();
   });
 }
 
