@@ -127,6 +127,10 @@ html.light #convSeg button.on { background:#ecdcb8; color:#54400b; }
   border:1px solid var(--brass); color:var(--brass); max-width:100%; white-space:normal; text-align:left; word-break:break-word; }
 .qchips button:disabled { opacity:.5; }
 html.light .qchips button { background:#f5f0e7; }
+/* v4.20 긴 추천 칩(사용자 12-08 #t662): 라벨이 잘린 칩 = 점선 테두리 + 앞 ✎, 한 줄(폭이 모자라면 …). 누르면 보내지 않고 입력칸에 전체 글을 넣는다 */
+.qchips button.long { border-style:dashed; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.qchips button.long::before { content:'✎ '; opacity:.75; }
+html.light .qchips button.long { background:#faf6ee; }
 
 /* ── 관리자 대화·메모 (v3.8) ── */
 #chatList { display:flex; flex-direction:column; gap:8px; padding-bottom:110px; }
@@ -1015,7 +1019,7 @@ function loading(on) {
     if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
   }
 }
-var UI_VER = 'v4.19', refreshAsk = false;   // v4.19 답 추천 칩·하단 탭 A/B(12-08 #t643), v4.18 💬개인 채팅(12-08 #t634), v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
+var UI_VER = 'v4.20', refreshAsk = false;   // v4.20 긴 추천 칩 = 입력칸에 넣기(12-08 #t662), v4.19 답 추천 칩·하단 탭 A/B(12-08 #t643), v4.18 💬개인 채팅(12-08 #t634), v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
 function showVer() {   // v4.15: 화면 버전 + 앱 버전(앱 2.1 부터 OrchApp.version, 2.0 은 version 없음)
   var a = window.OrchApp ? (appVer() ? ' · 앱 ' + appVer() : ' · 앱 2.0') : '';
   $('verTxt').textContent = UI_VER + a; $('verTxt').title = '화면 ' + UI_VER + (a ? ' / 안드로이드' + a.replace(' · ', ' ') : ' / 브라우저');
@@ -1719,17 +1723,33 @@ function renderChat() {
     parts.files.forEach(function (f) { m.appendChild(attEl(f)); });
     m.appendChild(el('span', 'meta', (me ? '나' : r.from) + ' · ' + r.time.slice(11, 16)));
     box.appendChild(m);
-    if (idx === shown.length - 1 && sc.chips.length) box.appendChild(chipRow(sc.chips, chatQuick));  // 가장 최근 글이 관리자 글일 때만
+    if (idx === shown.length - 1 && sc.chips.length) box.appendChild(chipRow(sc.chips, chatQuick, 'chatIn'));  // 가장 최근 글이 관리자 글일 때만
   });
 }
 /* ── v4.19 답 추천 칩(사용자 12-08 #t643) ──
    관리자 대화: 관리자가 board.py say 본문 끝에 '[버튼] 예' 같은 줄을 쓰면(연속된 마지막 줄들) 화면이 떼어 칩으로 그린다. 서버는 본문 그대로.
    개인 채팅: 응답기가 Claude 답 끝의 '[제안] …' 줄을 떼어 글의 suggest 칸으로 저장 → 칩. (칸이 비었으면 본문 끝 [제안] 줄도 읽음)
-   가장 최근 글에만 보이고, 누르면 그 글자로 바로 보낸다(입력칸의 쓰던 글은 그대로). 보내면 내 글이 최신이 되어 칩이 사라진다. */
+   가장 최근 글에만 보이고, 누르면 그 글자로 바로 보낸다(입력칸의 쓰던 글은 그대로). 보내면 내 글이 최신이 되어 칩이 사라진다.
+   v4.20 긴 추천 칩(사용자 12-08 #t662): 보낼 글은 원문 전체(공백·제어문자만 정리, 안전 상한 CHIP_SEND_MAX 자). 화면 라벨은 CHIP_LABEL 자 넘으면
+   앞부분 + '…'(title 에 전체). 라벨이 안 잘린 짧은 칩은 예전처럼 바로 보내고, 잘린 긴 칩(점선 + ✎)은 보내지 않고 입력칸에 전체 글을 넣어
+   사용자가 확인 뒤 보내게 한다. 입력칸에 쓰던 글이 있으면 덮어쓰기 전에 confirm. 겹친 칩 판정은 전체 글 기준. */
 // CHIP-BEGIN (시험 v419_test.js 가 이 구간을 꺼내 돌린다)
-var CHIP_MAX = 4, CHIP_LEN = 40;
-function chipClean(s) {
-  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHIP_LEN);
+var CHIP_MAX = 4, CHIP_SEND_MAX = 500, CHIP_LABEL = 30;
+function chipClean(s) {  // 보낼 글: 원문 전체(제어문자 → 공백, 연속 공백 하나로, 앞뒤 공백 없앰). 글자 수는 코드 포인트로(이모지 반쪽 안 남김)
+  var c = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim();
+  var a = Array.from(c);
+  return a.length > CHIP_SEND_MAX ? a.slice(0, CHIP_SEND_MAX).join('').replace(/\s+$/, '') : c;
+}
+function chipIsLong(c) { return Array.from(String(c == null ? '' : c)).length > CHIP_LABEL; }  // 라벨이 잘리는 칩 = 입력칸에 넣기
+function chipLabel(c) {  // 화면 표시용 짧은 라벨
+  c = String(c == null ? '' : c);
+  return chipIsLong(c) ? Array.from(c).slice(0, CHIP_LABEL).join('').replace(/\s+$/, '') + '…' : c;
+}
+// 긴 칩을 입력칸에 넣을 때: 'fill' = 비어 있으니 넣기, 'keep' = 이미 같은 글, 'ask' = 쓰던 글이 있으니 바꿀지 묻기
+function chipFillPlan(cur, text) {
+  cur = String(cur == null ? '' : cur);
+  if (!cur.trim()) return 'fill';
+  return cur.trim() === String(text == null ? '' : text).trim() ? 'keep' : 'ask';
 }
 // 글 끝의 연속된 '[tag] 글자' 줄(사이 빈 줄 허용)을 떼어 낸다 → { text: 남은 글, chips: [글자…] }. 중간에 있는 줄은 그대로 둔다
 function splitChips(text, tag) {
@@ -1748,14 +1768,26 @@ function splitChips(text, tag) {
   return { text: lines.slice(0, i).join('\n').replace(/\s+$/, ''), chips: chips };
 }
 // CHIP-END
-function chipRow(chips, onPick) {
+function chipRow(chips, onPick, inId) {  // inId: 긴 칩을 넣을 입력칸(chatIn·pcIn)
   var row = el('div', 'qchips');
   chips.forEach(function (c) {
-    var b = el('button', null, c); b.title = '누르면 "' + c + '" 를 바로 보냅니다';
-    b.onclick = function () { onPick(c, row); };
+    var long = chipIsLong(c), b = el('button', long ? 'long' : null, chipLabel(c));
+    b.title = long ? c + '\n\n(누르면 입력칸에 넣습니다 — 확인 뒤 보내기)' : '누르면 "' + c + '" 를 바로 보냅니다';
+    b.onclick = long ? function () { chipToInput(inId, c); } : function () { onPick(c, row); };
     row.appendChild(b);
   });
   return row;
+}
+// v4.20 긴 칩: 보내지 않고 입력칸에 전체 글. 쓰던 글이 있으면 바꿀지 묻고, 커서는 끝·높이 자동조정
+function chipToInput(inId, text) {
+  var t = $(inId); if (!t) return;
+  var plan = chipFillPlan(t.value, text);
+  if (plan === 'ask' && !confirm('입력칸에 쓰던 글이 있습니다. 추천 글로 바꿀까요?\n(취소하면 쓰던 글을 그대로 둡니다)')) { t.focus(); return; }
+  if (plan !== 'keep') t.value = text;
+  t.focus();
+  try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) {}
+  if (inId === 'pcIn') pcAutoGrow(); else chatAutoGrow();
+  t.scrollTop = t.scrollHeight;
 }
 function chipsLock(row, on) { var bs = row.querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].disabled = on; }
 var chatQuickBusy = false, pcQuickBusy = false;
@@ -2374,13 +2406,13 @@ function renderPchat() {
     var me = r.from === 'user';
     var parts = splitFiles(r.body, r.files);
     var sc = me ? { text: parts.text, chips: [] } : splitChips(parts.text, '제안');  // v4.19: 제안 칸이 있으면 그것, 없으면 본문 끝 [제안] 줄
-    var chips = (!me && r.suggest && r.suggest.length) ? r.suggest.map(chipClean).filter(function (c, k, a) { return c && a.indexOf(c) === k; }).slice(0, CHIP_MAX) : sc.chips;
+    var chips = (!me && r.suggest && r.suggest.length) ? r.suggest.map(chipClean).filter(function (c, k, a) { return c && a.indexOf(c) === k; }).slice(0, CHIP_MAX) : sc.chips;  // v4.20 전체 글 기준(자르지 않음)
     var m = el('div', 'msg ' + (me ? 'me' : 'mgr'));
     if (sc.text.trim()) m.appendChild(mdEl('div', 'mtext', sc.text));
     parts.files.forEach(function (f) { m.appendChild(attEl(f)); });
     m.appendChild(el('span', 'meta', (me ? '나' : 'Claude') + ' · ' + r.time.slice(11, 16)));
     box.appendChild(m);
-    if (idx === shown.length - 1 && chips.length) box.appendChild(chipRow(chips, pcQuick));  // 가장 최근 글이 Claude 답일 때만
+    if (idx === shown.length - 1 && chips.length) box.appendChild(chipRow(chips, pcQuick, 'pcIn'));  // 가장 최근 글이 Claude 답일 때만(v4.20 긴 칩은 입력칸으로)
   });
   var st = pcBotState();
   if ((st.k === 'busy' && st.sid === pcCur) || (rows.length && rows[rows.length - 1].from === 'user')) {
