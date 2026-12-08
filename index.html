@@ -384,8 +384,6 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
         <p class="muted" style="margin:6px 0 0">예비 관리자: 관리자 앞 글·대화가 정한 분 넘게 안 읽히면 서버가 자동으로 넘기고(대행 중 [승인] 금지), 원래 관리자가 돌아오면 교대 절차로 되찾습니다.</p>
         <p class="muted" style="margin:6px 0 0">후보 = manager 역할 키가 있는 이름(키 탭에서 발급). 교체 요청: 지금 관리자가 STATE.md 를 정리해 [인계 완료] → 새 관리자가 [인수 확인] 하면 넘어갑니다. 강제 전환은 지금 관리자가 응답하지 못할 때만.</p>
       </div>
-      <h2>최근 위험 행동</h2>
-      <div id="riskyList"><p class="muted">-</p></div>
       <h2 style="margin-top:14px">에이전트</h2>
       <div class="cards" id="agents"></div>
       <p class="muted">초록 3분 안 신호 / 노랑 15분 안 / 빨강 15분 초과. "끄기"는 새 일을 집지 않게 합니다(예약 작업은 계속, 토큰 0).</p>
@@ -396,6 +394,11 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
         <button class="ghost" onclick="forget()">키 지우기</button>
       </div>
       <p class="muted" id="stampBox">-</p>
+      <!-- v4.17: 최근 위험 행동은 접어서 맨 아래로(사용자 12-08 "접어서 아래로 내려"). 열 때만 서버에서 읽음 -->
+      <details id="riskyBox" style="margin-top:14px">
+        <summary class="muted" style="cursor:pointer">최근 위험 행동 (사고 났을 때 확인용)</summary>
+        <div id="riskyList"><p class="muted">-</p></div>
+      </details>
     </section>
 
     <!-- 관리자 문서 (v4.0) -->
@@ -745,7 +748,7 @@ function go(v) {
   if (!chatVisible()) $('chatDown').style.display = 'none';
   if (v === 'memo' && stale('memo')) loadMemo();
   if (v === 'docs' && stale('docs')) loadDocs();
-  if (v === 'state' && stale('state')) loadRisky();
+  if (v === 'state' && riskyOpen() && stale('state')) loadRisky();
   if (v === 'keys' && stale('keys')) loadKeys();
 }
 // v4.5 탭 캐시: 받아 둔 내용은 바로 보여 주고(화면 요소가 그대로 남아 있음), 새로 받는 건
@@ -822,7 +825,7 @@ function liveLoop() {
       // 지금 보고 있는 다른 탭도 1분 넘었으면 같이 새로(메모·문서·기록은 서버 신호가 없어서)
       if (curView === 'memo' && stale('memo')) loadMemo();
       if (curView === 'docs' && stale('docs')) loadDocs();
-      if (curView === 'state' && stale('state')) loadRisky();
+      if (curView === 'state' && riskyOpen() && stale('state')) loadRisky();
     }
     setTimeout(liveLoop, 300);
   }).withFailureHandler(function (e) {
@@ -843,7 +846,7 @@ function loading(on) {
     if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
   }
 }
-var UI_VER = 'v4.16', refreshAsk = false;   // v4.16 사진 크게 보기 확대·축소(12-08 #t521)
+var UI_VER = 'v4.17', refreshAsk = false;   // v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
 function showVer() {   // v4.15: 화면 버전 + 앱 버전(앱 2.1 부터 OrchApp.version, 2.0 은 version 없음)
   var a = window.OrchApp ? (appVer() ? ' · 앱 ' + appVer() : ' · 앱 2.0') : '';
   $('verTxt').textContent = UI_VER + a; $('verTxt').title = '화면 ' + UI_VER + (a ? ' / 안드로이드' + a.replace(' · ', ' ') : ' / 브라우저');
@@ -943,6 +946,12 @@ function mgrCancel() {
   if (!confirm('진행 중인 관리자 교체를 취소할까요?')) return;
   google.script.run.withSuccessHandler(function () { toast('교체를 취소했습니다'); load(); }).withFailureHandler(fail).dashManagerCancel(key());
 }
+// v4.17: 위험 행동 칸은 접혀 있을 때 읽지 않는다(웹 앱 사용량 절약). 펼칠 때 1분 넘었으면 읽음
+function riskyOpen() { var b = $('riskyBox'); return !!(b && b.open); }
+(function () {
+  var b = document.getElementById('riskyBox');
+  if (b) b.addEventListener('toggle', function () { if (b.open && stale('state')) loadRisky(); });
+})();
 function loadRisky() {
   google.script.run.withSuccessHandler(function (rows) {
     mark('state');
