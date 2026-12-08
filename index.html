@@ -93,6 +93,40 @@ nav#tabs button.on { color:var(--brass); box-shadow:inset 0 2px 0 var(--brass); 
 nav#tabs .ico { font-size:18px; line-height:1; }
 nav#tabs .bub { position:absolute; transform:translate(14px,-12px); background:var(--bad); color:#fff;
   font-size:10px; border-radius:999px; padding:1px 5px; }
+/* v4.19 하단 탭 시안 A·B(사용자 12-08 #t643 "7개라 폰에서 빽빽"). 고르기: 📡상태 '하단 탭' 또는 ☰더보기 아래(localStorage orchTabs, 기본 A)
+   A(body.tabsA) = 🗨관리자 · 💬개인 · 📋게시판 · ☰더보기(메모·문서·상태·키)
+   B(body.tabsB) = 🗨대화(위에 관리자|개인 전환) · 📋게시판 · 📝메모 · 📡상태 · ☰더보기(문서·키)
+   더보기 안 항목에 새 글 표시(●)가 있으면 ☰ 에도 ●. 넓은 화면 옆 대화(v4.13)는 그대로(관리자 버튼만 숨김). */
+body.tabsA nav#tabs .tB, body.tabsB nav#tabs .tA { display:none; }
+#moreScrim { position:fixed; inset:0; z-index:42; background:rgba(0,0,0,.35); display:none; }
+#moreScrim.show { display:block; }
+#moreMenu { position:fixed; right:8px; bottom:calc(62px + var(--safe)); z-index:43; min-width:220px; max-width:calc(100vw - 16px);
+  background:var(--panel); border:1px solid var(--brass); border-radius:14px; padding:6px; display:none; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+#moreMenu.show { display:block; }
+#moreMenu .mi { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:transparent; border:0; border-radius:10px;
+  min-height:48px; padding:8px 12px; font-size:15px; }
+#moreMenu .mi.on { color:var(--brass); background:rgba(215,174,102,.10); }
+#moreMenu .mi .ico { font-size:18px; width:24px; text-align:center; }
+#moreMenu .mi .mdot { margin-left:auto; color:var(--bad); font-size:12px; }
+#moreMenu .mfoot { display:flex; align-items:center; gap:6px; border-top:1px solid var(--line); margin-top:4px; padding:8px 6px 2px; font-size:12px; color:var(--mute); }
+#moreMenu .mfoot .sp { flex:1; }
+#moreMenu .mfoot button { min-height:32px; padding:2px 10px; font-size:12px; }
+#moreMenu .mfoot button.on { border-color:var(--brass); color:var(--brass); font-weight:600; }
+body.side #moreMenu { right:calc(var(--sideW) + 8px); }
+nav#tabs button.open { color:var(--brass); }
+html.light #moreMenu { background:#faf6ee; }
+#convSeg { position:sticky; top:var(--hdrH, 57px); z-index:19; display:flex; gap:6px; margin:-10px -12px 8px; padding:8px 12px;
+  background:var(--bg); border-bottom:1px solid var(--line); }
+#convSeg button { flex:1; min-height:38px; padding:4px 10px; font-size:14px; border-radius:999px; color:var(--mute); }
+#convSeg button.on { color:var(--brass); border-color:var(--brass); background:#3a2f1a; font-weight:600; }
+#convSeg .sdot { color:var(--bad); margin-left:5px; font-size:11px; }
+html.light #convSeg button.on { background:#ecdcb8; color:#54400b; }
+/* v4.19 답 추천 칩(#t643): 가장 최근 답 아래에만. 누르면 그 글자를 바로 보냄 — 관리자 대화는 본문 끝 [버튼] 줄, 개인 채팅은 글의 제안 칸 */
+.qchips { align-self:flex-start; display:flex; flex-wrap:wrap; gap:6px; max-width:92%; margin:0 0 2px; }
+.qchips button { min-height:36px; padding:5px 13px; border-radius:999px; font-size:13px; line-height:1.3; background:var(--panel);
+  border:1px solid var(--brass); color:var(--brass); max-width:100%; white-space:normal; text-align:left; word-break:break-word; }
+.qchips button:disabled { opacity:.5; }
+html.light .qchips button { background:#f5f0e7; }
 
 /* ── 관리자 대화·메모 (v3.8) ── */
 #chatList { display:flex; flex-direction:column; gap:8px; padding-bottom:110px; }
@@ -351,6 +385,8 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
   </header>
 
   <main>
+    <!-- v4.19 시안 B: 🗨대화 화면 위 관리자 | 개인 전환(각자 새 글 ●) -->
+    <div id="convSeg" class="hidden"><button data-conv="chat" onclick="go('chat')">🗨 관리자<span id="segChatBub" class="sdot" style="display:none">●</span></button><button data-conv="pchat" onclick="go('pchat')">💬 개인<span id="segPcBub" class="sdot" style="display:none">●</span></button></div>
     <!-- 관리자 1:1 대화 (기본, v3.8) -->
     <section id="view-chat">
       <p class="muted" style="margin:2px 0 10px">지금 관리자(<b id="mgrName">-</b>)와 1:1 대화입니다. 다른 에이전트는 이 대화를 읽을 수 없습니다. 여기서 정한 것만 관리자가 게시판에 지시로 남깁니다.</p>
@@ -425,6 +461,7 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
       <div id="counts"></div>
       <div style="display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap">
         <label class="muted"><input type="checkbox" id="auto" checked> 30초 자동 새로고침</label>
+        <label class="muted" title="아래 탭 모양(이 브라우저에만 저장)">하단 탭 <select id="tabsSel" onchange="setTabs(this.value)" style="min-height:34px; padding:4px 8px; font-size:13px"><option value="A">A · 4칸</option><option value="B">B · 5칸</option></select></label>
         <button class="ghost" onclick="forget()">키 지우기</button>
       </div>
       <p class="muted" id="stampBox">-</p>
@@ -480,15 +517,20 @@ html.light .md tbody tr:nth-child(even) td { background:rgba(0,0,0,.02); }
     </section>
   </main>
 
-  <nav id="tabs">
-    <button class="on" data-view="chat" onclick="go('chat')"><span class="ico">🗨</span>관리자<span id="chatBub" class="bub" style="display:none">●</span></button>
-    <button data-view="pchat" onclick="go('pchat')"><span class="ico">💬</span>개인<span id="pcBub" class="bub" style="display:none">●</span></button>
+  <nav id="tabs">  <!-- v4.19: tA = 시안 A 에만, tB = 시안 B 에만, 표시 없음 = 둘 다. 문서·키(A 는 메모·상태도)는 ☰더보기 안 -->
+    <button class="on tA" data-view="chat" onclick="go('chat')"><span class="ico">🗨</span>관리자<span id="chatBub" class="bub" style="display:none">●</span></button>
+    <button class="tA" data-view="pchat" onclick="go('pchat')"><span class="ico">💬</span>개인<span id="pcBub" class="bub" style="display:none">●</span></button>
+    <button class="tB" data-view="conv" onclick="goConv()"><span class="ico">🗨</span>대화<span id="convBub" class="bub" style="display:none">●</span></button>
     <button data-view="talk" onclick="go('talk')"><span class="ico">📋</span>게시판<span id="bub"></span></button>
-    <button data-view="memo" onclick="go('memo')"><span class="ico">📝</span>메모</button>
-    <button data-view="docs" onclick="go('docs')"><span class="ico">📄</span>문서</button>
-    <button data-view="state" onclick="go('state')"><span class="ico">📡</span>상태</button>
-    <button data-view="keys" onclick="go('keys')"><span class="ico">🔑</span>키</button>
+    <button class="tB" data-view="memo" onclick="go('memo')"><span class="ico">📝</span>메모</button>
+    <button class="tB" data-view="state" onclick="go('state')"><span class="ico">📡</span>상태</button>
+    <button data-view="more" onclick="moreToggle()"><span class="ico">☰</span>더보기<span id="moreBub" class="bub" style="display:none">●</span></button>
   </nav>
+  <div id="moreScrim" onclick="moreClose()"></div>
+  <div id="moreMenu">
+    <div id="moreItems"></div>
+    <div class="mfoot"><span>하단 탭</span><span class="sp"></span><button data-tabs="A" onclick="setTabs('A')">A · 4칸</button><button data-tabs="B" onclick="setTabs('B')">B · 5칸</button></div>
+  </div>
 
   <button id="fab" class="hidden" title="새 지시" onclick="openSheet()">✏️</button>
   <div id="chatBar">
@@ -782,9 +824,16 @@ var curView = 'chat';
 function go(v) {
   if (v === 'chat' && sideOn) { v = curView === 'chat' ? 'talk' : curView; setTimeout(function () { $('chatIn').focus(); }, 0); }  // 옆 대화가 켜져 있으면 탭 대신 입력칸으로
   curView = v;
+  if (v === 'chat' || v === 'pchat') lastConv = v;  // v4.19 시안 B 🗨대화 = 마지막으로 본 대화
   ['chat', 'pchat', 'talk', 'memo', 'docs', 'state', 'keys'].forEach(function (x) { $('view-' + x).classList.toggle('hidden', x !== v && !(x === 'chat' && sideOn)); });
   var bs = document.querySelectorAll('#tabs button');
-  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-view') === v);
+  for (var i = 0; i < bs.length; i++) {
+    var dv = bs[i].getAttribute('data-view');
+    bs[i].classList.toggle('on', dv === v || (dv === 'conv' && (v === 'chat' || v === 'pchat')) || (dv === 'more' && moreViews().indexOf(v) >= 0));
+  }
+  if (moreOn) moreClose();
+  if (chatVisible()) $('chatBub').style.display = 'none';  // 관리자 대화가 보이면 새 글 표시 끔(updateChatBub 와 같은 규칙)
+  drawConvSeg(); syncDots();
   $('fab').classList.toggle('hidden', v !== 'talk');
   $('chatBar').classList.toggle('hidden', !chatVisible());
   $('pcBar').classList.toggle('hidden', v !== 'pchat');  // v4.18 개인 채팅 입력줄은 💬 탭에서만
@@ -796,6 +845,67 @@ function go(v) {
   if (v === 'docs' && stale('docs')) loadDocs();
   if (v === 'state' && riskyOpen() && stale('state')) loadRisky();
   if (v === 'keys' && stale('keys')) loadKeys();
+}
+/* ── v4.19 하단 탭 시안 A·B(사용자 12-08 #t643) ── */
+var TABS_DEFAULT = 'A', tabsCur = 'A', lastConv = 'chat', moreOn = false, viewDots = {};
+var MORE_VIEWS = { A: ['memo', 'docs', 'state', 'keys'], B: ['docs', 'keys'] };
+var VIEW_NAME = { chat: ['🗨', '관리자'], pchat: ['💬', '개인'], talk: ['📋', '게시판'], memo: ['📝', '메모'], docs: ['📄', '문서'], state: ['📡', '상태'], keys: ['🔑', '키'] };
+function tabsMode() { var m = ''; try { m = localStorage.getItem('orchTabs') || ''; } catch (e) {} return m === 'A' || m === 'B' ? m : TABS_DEFAULT; }
+function applyTabsClass() {
+  tabsCur = tabsMode();
+  document.body.classList.toggle('tabsA', tabsCur === 'A'); document.body.classList.toggle('tabsB', tabsCur === 'B');
+  var s = $('tabsSel'); if (s) s.value = tabsCur;
+}
+function setTabs(m) {
+  if (m !== 'A' && m !== 'B') return;
+  try { localStorage.setItem('orchTabs', m); } catch (e) {}
+  applyTabsClass(); go(curView);
+}
+function moreViews() { return MORE_VIEWS[tabsCur] || []; }
+function goConv() { go(lastConv === 'chat' && sideOn ? 'pchat' : lastConv); }  // 옆 패널이 관리자 대화를 맡고 있으면 개인으로
+function moreToggle() {
+  if (moreOn) return moreClose();
+  moreOn = true; drawMore(); $('moreMenu').classList.add('show'); $('moreScrim').classList.add('show');
+  document.querySelector('#tabs button[data-view="more"]').classList.add('open');
+}
+function moreClose() {
+  moreOn = false; $('moreMenu').classList.remove('show'); $('moreScrim').classList.remove('show');
+  document.querySelector('#tabs button[data-view="more"]').classList.remove('open');
+}
+function drawMore() {
+  var box = $('moreItems'), d = dotMap(); box.innerHTML = '';
+  moreViews().forEach(function (v) {
+    var b = el('button', 'mi' + (curView === v ? ' on' : '')); b.setAttribute('data-view', v);
+    b.appendChild(el('span', 'ico', VIEW_NAME[v][0])); b.appendChild(el('span', null, VIEW_NAME[v][1]));
+    if (d[v]) b.appendChild(el('span', 'mdot', '●'));
+    b.onclick = function () { moreClose(); go(v); };
+    box.appendChild(b);
+  });
+  var fb = document.querySelectorAll('#moreMenu .mfoot button');
+  for (var i = 0; i < fb.length; i++) fb[i].classList.toggle('on', fb[i].getAttribute('data-tabs') === tabsCur);
+}
+// 새 글 표시: 관리자·개인·게시판은 원래 표시(chatBub·pcBub·bub)를 그대로 읽고, 그 밖의 탭은 setViewDot(탭, 켬/끔)으로 알린다
+function setViewDot(v, on) { viewDots[v] = !!on; syncDots(); }
+function dotMap() {
+  var vis = function (id) { var b = $(id); return !!(b && b.style.display !== 'none'); };
+  var d = { chat: vis('chatBub'), pchat: vis('pcBub'), talk: !!($('bub') && $('bub').textContent) };
+  Object.keys(viewDots).forEach(function (k) { if (viewDots[k]) d[k] = true; });
+  return d;
+}
+function syncDots() {
+  if (!$('convBub')) return;
+  var d = dotMap(), show = function (id, on) { $(id).style.display = on ? '' : 'none'; };
+  show('convBub', d.chat || d.pchat); show('segChatBub', d.chat); show('segPcBub', d.pchat);
+  show('moreBub', moreViews().some(function (v) { return d[v]; }));
+  if (moreOn) drawMore();
+}
+function drawConvSeg() {
+  var on = tabsCur === 'B' && (curView === 'chat' || curView === 'pchat');
+  $('convSeg').classList.toggle('hidden', !on);
+  if (!on) return;
+  var hd = document.querySelector('header'); if (hd && hd.offsetHeight) document.documentElement.style.setProperty('--hdrH', hd.offsetHeight + 'px');
+  var bs = $('convSeg').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-conv') === curView);
 }
 // v4.5 탭 캐시: 받아 둔 내용은 바로 보여 주고(화면 요소가 그대로 남아 있음), 새로 받는 건
 // 처음 들어갈 때 · 1분 넘었을 때 · 대화는 롱 폴링이 '새 대화'를 알렸을 때만. 롱 폴링이 안 되면 매번.
@@ -842,6 +952,7 @@ function start() {
   if (REMOTE) $('urlIn').style.display = apiUrl() ? 'none' : 'block';
   if (!key() || (REMOTE && !apiUrl())) { $('gate').classList.remove('hidden'); $('app').classList.add('hidden'); return; }
   $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
+  applyTabsClass();  // v4.19 하단 탭 A·B
   loading(true); load(); initSide(); go('chat'); showVer();
   if (chatTimer) clearInterval(chatTimer);
   // v4.2: 평소엔 롱 폴링(liveLoop)이 변화가 생길 때만 새로 읽는다. 아래 두 타이머는 롱 폴링이 안 될 때(liveOk=false)만 일한다.
@@ -904,7 +1015,7 @@ function loading(on) {
     if (!chatRows.length) { $('chatList').innerHTML = ''; $('chatList').appendChild(el('div', 'muted loading', t)); }
   }
 }
-var UI_VER = 'v4.18', refreshAsk = false;   // v4.18 💬개인 채팅(12-08 #t634), v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
+var UI_VER = 'v4.19', refreshAsk = false;   // v4.19 답 추천 칩·하단 탭 A/B(12-08 #t643), v4.18 💬개인 채팅(12-08 #t634), v4.17 위험 행동 칸 접어서 맨 아래로(12-08), v4.16 사진 확대·축소(#t521)
 function showVer() {   // v4.15: 화면 버전 + 앱 버전(앱 2.1 부터 OrchApp.version, 2.0 은 version 없음)
   var a = window.OrchApp ? (appVer() ? ' · 앱 ' + appVer() : ' · 앱 2.0') : '';
   $('verTxt').textContent = UI_VER + a; $('verTxt').title = '화면 ' + UI_VER + (a ? ' / 안드로이드' + a.replace(' · ', ' ') : ' / 브라우저');
@@ -1125,6 +1236,7 @@ function render(keepScroll) {
   $('talkMeta').textContent = rows.length + '건' + (curStatus === '__alert' ? ' · 막힘' : curStatus ? ' · ' + curStatus : '');
   var nb = alertCount();
   $('bub').textContent = nb ? String(nb) : '';
+  syncDots();
   rows.forEach(function (r, idx) {
     if (idx === RECENT) {
       var mb = el('button', 'more', showOlder ? '이전 대화 접기' : '이전 대화 ' + (rows.length - RECENT) + '개 펼치기');
@@ -1475,6 +1587,7 @@ function updateChatBub(info) {
   var b = $('chatBub'); if (!b || !info) return;
   var unread = info.lastFrom && info.lastFrom !== 'user' && info.lastId > talkSeen() && !chatVisible();
   b.style.display = unread ? '' : 'none';
+  syncDots();
 }
 function loadChat(scroll) {
   if (chatBusy) return; chatBusy = true;
@@ -1594,18 +1707,72 @@ function renderChat() {
   if (chatRows.length > CHAT_SHOW) {
     var mb = el('button', 'ghost', '이전 대화 더 보기 (' + (chatRows.length - CHAT_SHOW) + '개)'); mb.id = 'chatMore'; mb.onclick = chatMore; box.appendChild(mb);
   }
-  var lastDay = '';
-  chatRows.slice(-CHAT_SHOW).forEach(function (r) {
+  var lastDay = '', shown = chatRows.slice(-CHAT_SHOW);
+  shown.forEach(function (r, idx) {
     var day = r.time.slice(0, 10);
     if (day !== lastDay) { box.appendChild(el('div', 'daysep', day)); lastDay = day; }
     var me = r.from === 'user';
     var parts = splitFiles(r.body, r.files);  // v4.12: 첨부(files 칸 또는 마지막 [첨부] 블록)는 첨부 상자로
+    var sc = me ? { text: parts.text, chips: [] } : splitChips(parts.text, '버튼');  // v4.19 관리자 글 끝 [버튼] 줄 → 칩
     var m = el('div', 'msg ' + (me ? 'me' : 'mgr'));
-    if (parts.text.trim()) m.appendChild(mdEl('div', 'mtext', parts.text));  // v4.14 대화 글 마크다운(첨부·시각은 아래 그대로)
+    if (sc.text.trim()) m.appendChild(mdEl('div', 'mtext', sc.text));  // v4.14 대화 글 마크다운(첨부·시각은 아래 그대로)
     parts.files.forEach(function (f) { m.appendChild(attEl(f)); });
     m.appendChild(el('span', 'meta', (me ? '나' : r.from) + ' · ' + r.time.slice(11, 16)));
     box.appendChild(m);
+    if (idx === shown.length - 1 && sc.chips.length) box.appendChild(chipRow(sc.chips, chatQuick));  // 가장 최근 글이 관리자 글일 때만
   });
+}
+/* ── v4.19 답 추천 칩(사용자 12-08 #t643) ──
+   관리자 대화: 관리자가 board.py say 본문 끝에 '[버튼] 예' 같은 줄을 쓰면(연속된 마지막 줄들) 화면이 떼어 칩으로 그린다. 서버는 본문 그대로.
+   개인 채팅: 응답기가 Claude 답 끝의 '[제안] …' 줄을 떼어 글의 suggest 칸으로 저장 → 칩. (칸이 비었으면 본문 끝 [제안] 줄도 읽음)
+   가장 최근 글에만 보이고, 누르면 그 글자로 바로 보낸다(입력칸의 쓰던 글은 그대로). 보내면 내 글이 최신이 되어 칩이 사라진다. */
+// CHIP-BEGIN (시험 v419_test.js 가 이 구간을 꺼내 돌린다)
+var CHIP_MAX = 4, CHIP_LEN = 40;
+function chipClean(s) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHIP_LEN);
+}
+// 글 끝의 연속된 '[tag] 글자' 줄(사이 빈 줄 허용)을 떼어 낸다 → { text: 남은 글, chips: [글자…] }. 중간에 있는 줄은 그대로 둔다
+function splitChips(text, tag) {
+  var lines = String(text == null ? '' : text).split('\n'), i = lines.length, found = [];
+  var re = new RegExp('^\\s*\\[' + tag + '\\]\\s*(.*)$');
+  while (i > 0) {
+    var L = lines[i - 1];
+    if (!L.trim()) { i--; continue; }
+    var m = L.match(re);
+    if (!m) break;
+    found.unshift(m[1]); i--;
+  }
+  if (!found.length) return { text: String(text == null ? '' : text), chips: [] };
+  var chips = [];
+  found.forEach(function (f) { var c = chipClean(f); if (c && chips.indexOf(c) < 0 && chips.length < CHIP_MAX) chips.push(c); });
+  return { text: lines.slice(0, i).join('\n').replace(/\s+$/, ''), chips: chips };
+}
+// CHIP-END
+function chipRow(chips, onPick) {
+  var row = el('div', 'qchips');
+  chips.forEach(function (c) {
+    var b = el('button', null, c); b.title = '누르면 "' + c + '" 를 바로 보냅니다';
+    b.onclick = function () { onPick(c, row); };
+    row.appendChild(b);
+  });
+  return row;
+}
+function chipsLock(row, on) { var bs = row.querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].disabled = on; }
+var chatQuickBusy = false, pcQuickBusy = false;
+function chatQuick(label, row) {
+  if (chatQuickBusy || chatSending) return;
+  chatQuickBusy = true; chipsLock(row, true);
+  google.script.run.withSuccessHandler(function () {
+    chatQuickBusy = false; if (row.parentNode) row.parentNode.removeChild(row); loadChat(true);
+  }).withFailureHandler(function (e) { chatQuickBusy = false; chipsLock(row, false); fail(e); }).dashTalkPost(key(), label, []);
+}
+function pcQuick(label, row) {
+  if (pcQuickBusy || pcSending || !pcCur) return;
+  var sid = pcCur;
+  pcQuickBusy = true; chipsLock(row, true);
+  google.script.run.withSuccessHandler(function () {
+    pcQuickBusy = false; if (row.parentNode) row.parentNode.removeChild(row); if (pcCur === sid) loadPchat(true);
+  }).withFailureHandler(function (e) { pcQuickBusy = false; chipsLock(row, false); fail(e); }).dashPchatPost(key(), sid, label, []);
 }
 function chatSend() {
   if (chatSending) return;
@@ -2190,6 +2357,7 @@ function pcLastFrom() { var a = pcRows[pcCur] || []; return a.length ? a[a.lengt
 function updatePcBub() {
   var b = $('pcBub'); if (!b) return;
   b.style.display = pcSessions.some(pcUnread) ? '' : 'none';
+  syncDots();
 }
 function renderPchat() {
   var box = $('pcList'); if (!box) return;
@@ -2198,18 +2366,21 @@ function renderPchat() {
     box.appendChild(el('div', 'muted', pcSessions.length ? '새 대화입니다. 첫 글을 보내면 새 세션이 시작됩니다(Claude 는 앞 대화를 모릅니다). 이전 대화는 위 목록에서 고르세요.' : '아직 대화가 없습니다. 아래에 쓰면 이 Mac 의 개인 Claude 가 답합니다.'));
     return;
   }
-  var rows = pcRows[pcCur] || [], lastDay = '';
+  var rows = pcRows[pcCur] || [], lastDay = '', shown = rows.slice(-200);
   if (!rows.length) { box.appendChild(el('div', 'muted loading', fetchedAt.pchat ? '글이 없습니다.' : '불러오는 중…')); }
-  rows.slice(-200).forEach(function (r) {
+  shown.forEach(function (r, idx) {
     var day = r.time.slice(0, 10);
     if (day !== lastDay) { box.appendChild(el('div', 'daysep', day)); lastDay = day; }
     var me = r.from === 'user';
     var parts = splitFiles(r.body, r.files);
+    var sc = me ? { text: parts.text, chips: [] } : splitChips(parts.text, '제안');  // v4.19: 제안 칸이 있으면 그것, 없으면 본문 끝 [제안] 줄
+    var chips = (!me && r.suggest && r.suggest.length) ? r.suggest.map(chipClean).filter(function (c, k, a) { return c && a.indexOf(c) === k; }).slice(0, CHIP_MAX) : sc.chips;
     var m = el('div', 'msg ' + (me ? 'me' : 'mgr'));
-    if (parts.text.trim()) m.appendChild(mdEl('div', 'mtext', parts.text));
+    if (sc.text.trim()) m.appendChild(mdEl('div', 'mtext', sc.text));
     parts.files.forEach(function (f) { m.appendChild(attEl(f)); });
     m.appendChild(el('span', 'meta', (me ? '나' : 'Claude') + ' · ' + r.time.slice(11, 16)));
     box.appendChild(m);
+    if (idx === shown.length - 1 && chips.length) box.appendChild(chipRow(chips, pcQuick));  // 가장 최근 글이 Claude 답일 때만
   });
   var st = pcBotState();
   if ((st.k === 'busy' && st.sid === pcCur) || (rows.length && rows[rows.length - 1].from === 'user')) {
